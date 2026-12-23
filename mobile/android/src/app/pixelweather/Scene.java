@@ -913,12 +913,11 @@ final class Scene
         Levels lv = day.LevelsAt(h);
         double sto = lv.Storm, rain = lv.Rain, snow = lv.Snow, wind = lv.Wind, fog = lv.Fog;
         Body sun = Snap(Light.SunAt(H)), moon = Snap(Light.MoonAt(H));
-        // On a phone the moon keeps clear of the big numbers, which would cut a full one to a crescent.
-        // It keeps clear of the weather on the left too. It stands between the two, or, when the numbers are four, over the hills on the left.
-        if (Loop > 0 && (moon.Y * K - 15 < 80 && moon.X * K + 20 > numbersLeft || moon.Y * K - 15 < 56 && moon.X * K - 15 < 96))
+        // On a phone the moon keeps clear of the weather on the left and the clock on the right, and goes between them.
+        if (Loop > 0 && (moon.X * K - 15 < 104 && moon.Y * K - 15 < 72 || moon.X * K + 20 > numbersLeft && moon.Y * K - 15 < 94))
         {
-            moon.X = numbersLeft > 120 ? (numbersLeft - 24) / K : 20;
-            moon.Y = numbersLeft > 120 ? 19 : 37;
+            moon.X = (104 + numbersLeft) / 2 / K;
+            moon.Y = 20;
         }
         double night = Light.NightAt(H);
         // A little mist lies on the lake through every night.

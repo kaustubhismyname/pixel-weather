@@ -111,12 +111,11 @@ s = swap(s, [
  ('keptFlash = flash; keptT = t;', 'keptFlash = flash; keptT = t; keptLoop = Loop; keptQuiet = Quiet;'),
  # The moon as it stands. At 180, full, all of this is the original.
  ('moon = Snap(Light.MoonAt(H));\n', '''moon = Snap(Light.MoonAt(H));
-        // On a phone the moon keeps clear of the big numbers, which would cut a full one to a crescent.
-        // It keeps clear of the weather on the left too. It stands between the two, or, when the numbers are four, over the hills on the left.
-        if (Loop > 0 && (moon.Y * K - 15 < 80 && moon.X * K + 20 > numbersLeft || moon.Y * K - 15 < 56 && moon.X * K - 15 < 96))
+        // On a phone the moon keeps clear of the weather on the left and the clock on the right, and goes between them.
+        if (Loop > 0 && (moon.X * K - 15 < 104 && moon.Y * K - 15 < 72 || moon.X * K + 20 > numbersLeft && moon.Y * K - 15 < 94))
         {
-            moon.X = numbersLeft > 120 ? (numbersLeft - 24) / K : 20;
-            moon.Y = numbersLeft > 120 ? 19 : 37;
+            moon.X = (104 + numbersLeft) / 2 / K;
+            moon.Y = 20;
         }
 '''),
  ('                            if (d < moonR)\n', '                            boolean dark = d < moonR && !MoonLit(dx / moonR, dy / moonR);\n                            if (dark) o = M.Lerp(o, top + 0.28, moonFace); // a little earthlight\n                            else if (d < moonR)\n'),
@@ -142,6 +141,8 @@ open('mobile/android/src/app/pixelweather/Scene.java', 'w', encoding='utf8', new
 
 o = common(open('src/Overlay.cs', encoding='utf8').read())
 o = swap(o, [
+ ('static final byte[][] Digits = ', '/** What the numerals are drawn from. */\n    static final List<List<Double>> Bones = new ArrayList<List<Double>>();\n    static final byte[][] Digits = '),
+ ('all[n] = Stamp(g);', 'Bones.add(g);\n            all[n] = Stamp(g);'),
  ('int from, String[] rows)', 'int from, String... rows)'), ('rows[y].length', 'rows[y].length()'), ("rows[y][x] == '#'", "rows[y].charAt(x) == '#'"),
  ('o.Add(x); o.Add(y + from);', 'o.add((double)x); o.add((double)(y + from));'),
  ('o.Add(M.Round(M.Lerp(x0, x1, i / (double)(y1 - y0)) * 100) / 100.0);\n            o.Add(y0 + i);', 'o.add(M.Round(M.Lerp(x0, x1, i / (double)(y1 - y0)) * 100) / 100.0);\n            o.add((double)(y0 + i));'),

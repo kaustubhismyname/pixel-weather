@@ -22,6 +22,8 @@ final class Overlay
 
     // ---- the numerals: a 5 by 10 skeleton set on the print's own cells ----
     static final String O = "#...#";
+    /** What the numerals are drawn from. */
+    static final List<List<Double>> Bones = new ArrayList<List<Double>>();
     static final byte[][] Digits = MakeDigits();
     static final byte[] Degree = MakeDegree();
 
@@ -62,6 +64,7 @@ final class Overlay
                 case 8: Dots(g, 0, ".###.", O, O, O, ".###.", O, O, O, O, ".###."); break;
                 case 9: Dots(g, 0, ".###.", O, O, O, O, ".####", "....#", "....#", O, ".###."); break;
             }
+            Bones.add(g);
             all[n] = Stamp(g);
         }
         return all;

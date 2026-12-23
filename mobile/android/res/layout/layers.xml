@@ -6,4 +6,6 @@
     <ViewFlipper android:id="@+id/part0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:importantForAccessibility="noHideDescendants"/>
     <ViewFlipper android:id="@+id/part1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:importantForAccessibility="noHideDescendants"/>
     <ViewFlipper android:id="@+id/part2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:importantForAccessibility="noHideDescendants"/>
+    <!-- Over the bars of the large size: one place to tap for every hour. -->
+    <LinearLayout android:id="@+id/hours" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false"/>
 </FrameLayout>

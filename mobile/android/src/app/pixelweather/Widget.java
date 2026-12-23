@@ -23,10 +23,15 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** The widget on the home screen. It draws itself when the minute turns, and never wakes a sleeping phone to do so. */
 public final class Widget extends AppWidgetProvider {
-    private static final String TICK = "app.pixelweather.TICK";
+    private static final String TICK = "app.pixelweather.TICK", LOOK = "app.pixelweather.LOOK", BACK = "app.pixelweather.BACK";
+    /** How long another hour stays before the picture returns to now. */
+    private static final long LOOKING = 10000;
+    /** Counts the taps on the hours, so that only the last of several is drawn in full. */
+    private static final AtomicInteger taps = new AtomicInteger();
     private static String readFrom;
     private static Forecast read;
     private static Day waiting;
@@ -36,8 +41,16 @@ public final class Widget extends AppWidgetProvider {
         if (AppWidgetManager.ACTION_APPWIDGET_DELETED.equals(a) || AppWidgetManager.ACTION_APPWIDGET_DISABLED.equals(a)) { super.onReceive(c, i); return; }
         PendingResult r = goAsync();
         Context app = c.getApplicationContext();
+        if (LOOK.equals(a)) {
+            taps.incrementAndGet();
+            Forecast.prefs(c).edit().putInt("look", i.getIntExtra("hour", 0)).putInt("look-at", i.getIntExtra("id", 0)).putLong("look-till", System.currentTimeMillis() + LOOKING).apply();
+            AlarmManager m = c.getSystemService(AlarmManager.class);
+            PendingIntent back = PendingIntent.getBroadcast(c, 0, new Intent(c, Widget.class).setAction(BACK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExact(AlarmManager.RTC, System.currentTimeMillis() + LOOKING + 50, back);
+            else m.setWindow(AlarmManager.RTC, System.currentTimeMillis() + LOOKING + 50, 1000, back);
+        }
         new Thread(() -> {
-            try { drawAll(app, !TICK.equals(a)); } finally { r.finish(); }
+            try { drawAll(app, !TICK.equals(a) && !LOOK.equals(a) && !BACK.equals(a)); } finally { r.finish(); }
         }).start();
     }
     @Override public void onDisabled(Context c) {
@@ -89,7 +102,10 @@ public final class Widget extends AppWidgetProvider {
         boolean trim = Build.VERSION.SDK_INT >= 31;
         if (trim) { w += 16; h += 16; }
         SharedPreferences p = Forecast.prefs(c);
-        Card k = card(c, Math.round(w * d.density), Math.round(h * d.density), trim);
+        int turn = taps.get();
+        int look = p.getInt("look-at", -1) == id && System.currentTimeMillis() < p.getLong("look-till", 0) ? p.getInt("look", 0) : -1;
+        Card k = card(c, Math.round(w * d.density), Math.round(h * d.density), trim, look);
+        k.stale = () -> taps.get() != turn;
         k.drawStill();
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         v.setImageViewBitmap(R.id.still, k.still);
@@ -107,18 +123,28 @@ public final class Widget extends AppWidgetProvider {
             Log.d("PixelWeather", "clock in " + (System.nanoTime() - from) / 1000000 + " ms");
             return;
         }
+        int[] places = { R.id.part0, R.id.part1, R.id.part2 };
+        if (p.getInt("looked-" + id, -1) != look) {
+            // Another hour shows at once, and starts to move a moment later.
+            RemoteViews q = new RemoteViews(c.getPackageName(), R.layout.widget);
+            q.setImageViewBitmap(R.id.still, k.still);
+            for (int i : places) q.removeAllViews(i);
+            m.partiallyUpdateAppWidget(id, q);
+            p.edit().putInt("looked-" + id, look).remove(FOR + id).apply();
+            Log.d("PixelWeather", "hour " + look + " in " + (System.nanoTime() - from) / 1000000 + " ms");
+        }
         DisplayMetrics real = new DisplayMetrics();
         c.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(real);
         // Android refuses a widget with more than six bytes for every pixel of the screen.
         int room = (int) (real.widthPixels * (long) real.heightPixels * 6 * 9 / 10) - k.still.getByteCount();
         if (moves) k.drawParts(room);
+        if (taps.get() != turn) return;
         if (trim) {
             v.setViewLayoutWidth(R.id.card, k.still.getWidth(), TypedValue.COMPLEX_UNIT_PX);
             v.setViewLayoutHeight(R.id.card, k.still.getHeight(), TypedValue.COMPLEX_UNIT_PX);
         }
         int bytes = k.still.getByteCount();
         StringBuilder log = new StringBuilder();
-        int[] places = { R.id.part0, R.id.part1, R.id.part2 };
         for (int i = 0; i < places.length; i++) {
             v.removeAllViews(places[i]);
             if (i >= k.parts.size()) continue;
@@ -137,6 +163,18 @@ public final class Widget extends AppWidgetProvider {
         boolean set = p.contains("lat");
         Intent tap = set ? new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) : new Intent(c, SettingsActivity.class);
         v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, set ? 1 : 2, tap, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        v.removeAllViews(R.id.hours);
+        if (k.large && set) {
+            float cell = k.still.getWidth() / (float) Scene.CW;
+            int side = Math.round(18 * cell);
+            v.setViewPadding(R.id.hours, side, k.still.getHeight() - Math.round(76 * cell), side, 0);
+            for (int i = 0; i < 24; i++) {
+                RemoteViews q = new RemoteViews(c.getPackageName(), R.layout.hour);
+                q.setContentDescription(R.id.hour, Day.HourLabel(i, DateFormat.is24HourFormat(c)));
+                q.setOnClickPendingIntent(R.id.hour, PendingIntent.getBroadcast(c, id * 32 + i, new Intent(c, Widget.class).setAction(LOOK).putExtra("hour", i).putExtra("id", id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                v.addView(R.id.hours, q);
+            }
+        }
         m.updateAppWidget(id, v);
         p.edit().putString(FOR + id, now).putLong(AT + id, System.currentTimeMillis()).apply();
         Log.d("PixelWeather", "all in " + (System.nanoTime() - from) / 1000000 + " ms, " + bytes / 1024 + " KB" + log);
@@ -147,12 +185,12 @@ public final class Widget extends AppWidgetProvider {
     private static String says = "";
 
     static synchronized Bitmap picture(Context c, int w, int h) {
-        Card k = card(c, w, h, false);
+        Card k = card(c, w, h, false, -1);
         k.drawStill();
         return k.still;
     }
-    /** The card as it is now, at a size in pixels. */
-    private static Card card(Context c, int w, int h, boolean square) {
+    /** The card as it is now, or at another hour of today if `look` is one, at a size in pixels. */
+    private static Card card(Context c, int w, int h, boolean square, int look) {
         SharedPreferences p = Forecast.prefs(c);
         long now = System.currentTimeMillis();
         String json = p.getString("forecast", null);
@@ -164,6 +202,7 @@ public final class Widget extends AppWidgetProvider {
         long local = now + (read != null ? read.offset : TimeZone.getDefault().getOffset(now));
         boolean f = p.getBoolean("fahrenheit", false), clock24 = DateFormat.is24HourFormat(c);
         double hour = Math.floorMod(local, Forecast.DAY) / 60000 / 60.0;
+        if (look >= 0) hour = look;
         Day day = read == null ? null : read.dayOf(local, f);
         boolean idle = day == null;
         if (idle) {
@@ -179,6 +218,7 @@ public final class Widget extends AppWidgetProvider {
         // The numbers are the phone's own time, wherever the city is.
         Calendar t = Calendar.getInstance();
         int hh = t.get(Calendar.HOUR_OF_DAY), mm = t.get(Calendar.MINUTE);
+        if (look >= 0) { hh = look; mm = 0; }
         String name = city == null ? "Tap to choose your city" : city;
         says = DateFormat.getTimeFormat(c).format(t.getTime()) + ", " + (temp == null ? "" : temp + ", " + line + ", ") + name;
         float radius = 24 * c.getResources().getDisplayMetrics().density;
@@ -191,10 +231,10 @@ public final class Widget extends AppWidgetProvider {
             int[] r = read.range(local, f);
             high = r[0] + "\u00b0";
             low = r[1] + "\u00b0";
-            fact = read.fact(local, f, clock24, line.startsWith("Sunset"));
+            if (look < 0) fact = read.fact(local, f, clock24, line.startsWith("Sunset"));
         }
         String date = new SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(t.getTime());
-        texts = date + "|" + fact;
+        texts = date + "|" + fact + "|" + look;
         says += ", " + date + (idle ? "" : ", high " + high + ", low " + low + (fact.isEmpty() ? "" : ", " + fact));
         return new Card(c, day, hour, hh, mm, clock24, temp, line, name, high, low, date, fact, Facts.moon(now), p.getString("lat", "").startsWith("-"), w, h, radius);
     }

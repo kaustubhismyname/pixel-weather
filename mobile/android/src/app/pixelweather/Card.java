@@ -6,16 +6,15 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /** The scene as a rectangle: the time, the weather and the city, without the strip of hours. */
 final class Card {
-    private static final int CW = Scene.CW, K = Scene.K, SHORT = 130, TALL = Scene.SH;
-    /** How much of the bank lies under the city's name, over what the shore has of its own. */
-    private static final int BANK = 14;
-    /** Below the big numbers and their shadow. */
-    private static final int UNDER = 78;
-    /** Below the date under them. */
-    private static final int DATED = 97;
+    private static final int CW = Scene.CW, K = Scene.K, SHORT = 130;
+    /** The rows that the hours take, and how tall a card has to be to have them. */
+    private static final int HOURS = Scene.CH - Scene.SH, LARGE = 240;
+    /** Where the smoke's part begins, and how far down the words on the left and on the right reach. */
+    private static final int SMOKE = 78, LEFT = 72, RIGHT = 94;
     private static Scene scene;
     private static Typeface face;
 
@@ -29,7 +28,11 @@ final class Card {
     private final Context c;
     private final Day day;
     private final double hour;
-    private final int bigHour, bigMinute, w, h, rows, up;
+    private final int bigHour, bigMinute, w, h, rows, land, up;
+    /** Has the bars of the hours below the picture. */
+    final boolean large;
+    /** Says that a newer picture is asked for, so this one need not be finished. */
+    BooleanSupplier stale = () -> false;
     private final boolean clock24;
     private final String temp, line, city, high, low, date, fact;
     private final float radius;
@@ -49,9 +52,12 @@ final class Card {
         if (face == null) face = Typeface.createFromAsset(c.getAssets(), "font.ttf");
         scene.Moon = moon;
         scene.South = south;
-        rows = M.Clamp(M.Round(h * (double) CW / w), SHORT, TALL);
+        int tall = M.Clamp(M.Round(h * (double) CW / w), SHORT, Scene.CH);
+        large = tall >= LARGE;
+        rows = large ? tall : Math.min(tall, Scene.SH);
+        land = large ? rows - HOURS : rows;
         this.h = M.Round(w * (double) rows / CW);
-        up = Math.max(0, Scene.SH - rows) + BANK;
+        up = Scene.SH - land;
         cells = new int[CW * rows];
         p = day.PaletteAt(hour);
         Levels l = day.LevelsAt(hour);
@@ -69,11 +75,11 @@ final class Card {
         if (wet) {
             // Nothing falls through the line of type at the top.
             int top = 25 * K;
-            part(new byte[14][], 1.2, 0, top, CW, rows, deep, room);
+            part(new byte[14][], 1.2, 0, top, CW, foot(), deep, room);
             return;
         }
         double loop = radius > 0 ? 1.2 : 2.4;
-        int digits = Overlay.TimeLeft(bigHour, clock24) - 4;
+        int digits = Clock.left(bigHour, clock24) - 4;
         // The sky: one colour laid over the still picture, where a star dims or a bird passes.
         ink(0, true);
         byte[] calm = scene.Idx.clone();
@@ -82,12 +88,13 @@ final class Card {
         int[] inks = new int[4];
         int x0 = CW, y0 = rows, x1 = 0, y1 = 0;
         for (int q = 0; q < n; q++) {
+            if (stale.getAsBoolean()) return;
             scene.Loop = loop;
             render(q * loop / n, false);
             sky[q] = scene.Idx.clone();
             for (int y = 0; y < Math.min(rows, Scene.WATER - 40); y++)
                 for (int x = 0, i = y * CW; x < CW; x++, i++)
-                    if (sky[q][i] != calm[i] && !(y < DATED && x >= digits) && !smoky(x, y)) {
+                    if (sky[q][i] != calm[i] && !written(x, y, digits) && !smoky(x, y)) {
                         inks[sky[q][i]]++; hit++;
                         x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
                     }
@@ -103,7 +110,7 @@ final class Card {
             a.x = l; a.y = t;
             for (int q = 0; q < n; q += step) {
                 for (int y = 0, i = 0; y < rows; y++) for (int x = 0; x < CW; x++, i++)
-                    cells[i] = y < y1 && y < Scene.WATER - 40 && sky[q][i] == most && calm[i] != most && !(y < DATED && x >= digits) && !smoky(x, y) ? 0xffffffff : 0xff000000;
+                    cells[i] = y < y1 && y < Scene.WATER - 40 && sky[q][i] == most && calm[i] != most && !written(x, y, digits) && !smoky(x, y) ? 0xffffffff : 0xff000000;
                 int[] all = enlarge(cells, rows, w, h, l, t, r, b);
                 byte[] m = new byte[all.length];
                 for (int i = 0; i < m.length; i++) m[i] = (byte) all[i];
@@ -118,10 +125,16 @@ final class Card {
             }
             parts.add(a);
         }
-        room -= part(pick(sky, 12), loop, 198, UNDER, 270, 116, deep);
-        part(sky, loop, 0, Scene.WATER, CW, rows, deep, room);
+        room -= part(pick(sky, 12), loop, 198, SMOKE, 270, 116, deep);
+        part(sky, loop, 0, Scene.WATER, CW, foot(), deep, room);
     }
-    private static boolean smoky(int x, int y) { return x >= 198 && x < 270 && y >= UNDER && y < 116; }
+    private static boolean smoky(int x, int y) { return x >= 198 && x < 270 && y >= SMOKE && y < 116; }
+    private static boolean written(int x, int y, int digits) { return y < LEFT && x < 104 || y < RIGHT && x >= digits; }
+    /** The first row from which on there is only bank. */
+    private int foot() {
+        for (int y = land - 1; y > Scene.WATER; y--) for (int x = 0; x < CW; x++) if (!banked(x, y)) return y + 1;
+        return land;
+    }
     private static byte[][] pick(byte[][] all, int n) {
         byte[][] o = new byte[n][];
         for (int q = 0; q < n; q++) o[q] = all[q * all.length / n];
@@ -146,6 +159,7 @@ final class Card {
         Part a = new Part();
         a.x = px0; a.y = py0; a.millis = (int) Math.round(loop * 1000 / n);
         for (int q = 0; q < n; q++) {
+            if (stale.getAsBoolean()) return 0;
             scene.Loop = loop;
             render(q * loop / n, false);
             colour();
@@ -159,8 +173,9 @@ final class Card {
 
     private void render(double t, boolean quiet) {
         scene.Quiet = quiet;
-        scene.Render(day, p, hour, t, t, 0, false, Overlay.TimeLeft(bigHour, clock24));
-        Overlay.Time(scene.Idx, bigHour, bigMinute, clock24);
+        scene.Render(day, p, hour, t, t, 0, false, Clock.left(bigHour, clock24));
+        Clock.draw(scene.Idx, bigHour, bigMinute, clock24);
+        if (large) Overlay.Strip(scene.Idx, day, hour, 0, 1e9, temp == null);
     }
     private void ink(double t, boolean quiet) {
         scene.Loop = wet || radius > 0 ? 1.2 : 2.4;
@@ -176,7 +191,7 @@ final class Card {
         for (int y = 0, i = 0; y < rows; y++)
             for (int x = 0; x < CW; x++, i++) {
                 int from = y + up, ink = idx[i];
-                if (from >= Scene.SH) ink = 0;
+                if (from >= Scene.SH) ink = idx[from * CW + x];
                 else if (from > 150 && bank[from * CW + x] != 0) ink = idx[from * CW + x];
                 boolean arrived = p.Wave >= 1;
                 if (!arrived && p.Wave > 0) {
@@ -208,32 +223,33 @@ final class Card {
             o.setPixels(px, 0, pw, 0, 0, pw, ph);
             g.translate(-x0, -y0);
         }
-        float cell = w / (float) CW, left = 20 * cell, y = 16 * cell, wide = Overlay.TimeLeft(bigHour, clock24) * cell - left - 5 * cell;
-        int ink = one(p.Mix[3]), sky = one(p.Mix[p.Tone[0] < 0.5 ? 0 : 1]), dark = one(p.Mix[0]);
-        if (y0 < 60 * cell) {
-            if (temp != null) {
-                float t = left + words(g, temp, 27 * cell, left, y, wide, ink, sky) + 5 * cell;
-                if (high != null && t + 24 * cell < left + wide) {
-                    arrow(g, t, y + 0.6f * cell, cell, true, ink, sky);
-                    words(g, high, 10.5f * cell, t + 7.5f * cell, y, 30 * cell, ink, sky);
-                    arrow(g, t, y + 12.6f * cell, cell, false, ink, sky);
-                    words(g, low, 10.5f * cell, t + 7.5f * cell, y + 12 * cell, 30 * cell, ink, sky);
-                }
-                y += 27 * cell;
-            }
-            words(g, line, 11.5f * cell, left, y, wide, ink, sky);
-        }
-        // Under the numbers, up to their right edge.
-        if (y0 < DATED * cell && y1 > UNDER * cell) {
-            float of = 11.5f * cell;
-            words(g, date, of, w - 16 * cell - measure(date, of), 84 * cell, w, ink, sky);
-        }
-        if (y1 > h - 26 * cell) {
-            float of = 12 * cell, long_ = measure(fact, of), base = h - 18.5f * cell;
-            words(g, city, of, left, base, w - 2 * left - (long_ > 0 ? long_ + 8 * cell : 0), ink, dark);
-            if (long_ > 0) words(g, fact, of, w - 16 * cell - long_, base, w, ink, dark);
-        }
+        write(g);
         return o;
+    }
+
+    /** The weather and its place on the left; the date and what matters now under the clock; the hours under their bars. */
+    private void write(Canvas g) {
+        float cell = w / (float) CW, left = 20 * cell, right = w - left, y = Clock.TOP * cell, small = 11.5f * cell, wide = Clock.left(bigHour, clock24) * cell - left - 6 * cell;
+        int ink = one(p.Mix[3]), sky = one(p.Mix[0]);
+        if (temp != null) {
+            float t = left + words(g, temp, 27 * cell, left, y, wide, ink, sky) + 5 * cell;
+            arrow(g, t, y + 0.6f * cell, cell, true, ink, sky);
+            words(g, high, 10.5f * cell, t + 7.5f * cell, y, 30 * cell, ink, sky);
+            arrow(g, t, y + 12.6f * cell, cell, false, ink, sky);
+            words(g, low, 10.5f * cell, t + 7.5f * cell, y + 12 * cell, 30 * cell, ink, sky);
+            y += 27 * cell;
+        }
+        if (line != null && !line.isEmpty()) { words(g, line, small, left, y, wide, ink, sky); y += 14 * cell; }
+        words(g, city, small, left, y, wide, ink, sky);
+        words(g, date, small, right - measure(date, small), 67 * cell, w, ink, sky);
+        words(g, fact, small, right - measure(fact, small), 81 * cell, w, ink, sky);
+        if (!large) return;
+        int soft = one(p.Mix[2]), dark = one(p.Mix[0]);
+        float of = 9.5f * cell, top = (rows - Scene.CH + Overlay.TICK_BASE + 6) * cell;
+        for (int i = 0; i < 24; i += 6) {
+            String s = i == 0 && !clock24 ? "12 am" : Day.HourLabel(i, clock24);
+            words(g, s, of, Math.max(left, (float) Overlay.HourToCell(i) * cell - measure(s, of) / 2), top, w, soft, dark);
+        }
     }
 
     private static int one(int[] c) { return 0xff000000 | c[0] << 16 | c[1] << 8 | c[2]; }
@@ -270,8 +286,10 @@ final class Card {
         s = TextUtils.ellipsize(s, f, wide, TextUtils.TruncateAt.END).toString();
         float base = top + size * 0.72f;
         f.setColor(under);
-        f.setShadowLayer(size * 0.16f, 0, 0, under);
-        for (int i = 0; i < 2; i++) g.drawText(s, x, base, f);
+        // Dark enough round the letters to be read over a white cloud.
+        float glow = Math.min(size * 0.28f, size * 0.12f + 6);
+        f.setShadowLayer(glow, 0, 0, under);
+        for (int i = 0; i < 4; i++) g.drawText(s, x, base, f);
         f.clearShadowLayer();
         f.setColor(ink);
         g.drawText(s, x, base, f);
