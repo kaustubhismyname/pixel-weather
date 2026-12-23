@@ -1,0 +1,5 @@
+bin/
+dist/
+reference/
+tests/out/
+*.log

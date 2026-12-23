@@ -1,0 +1,15 @@
+# Tests
+
+The original source is not kept here, as it is chatcn's to share. To compare with it, save the `content` of
+
+- https://chatcn.dev/r/base/chatcn-pixel-weather.json as `reference/chatcn-pixel-weather.ts`
+- https://chatcn.dev/r/pixel-weather.json as `reference/pixel-weather.tsx`
+
+- `make-golden.mjs` draws 952 frames with the original (`node --experimental-strip-types tests/make-golden.mjs`).
+- `Golden.cs` draws the same frames with the port and compares every cell, colour and label.
+- `Even.cs` checks that no cell is wider than another at 121 sizes.
+- `Shots.cs` draws PNG files at several sizes and times one frame. `Net.cs` tries the city search and failures.
+- `behave-*.ps1` and `soak.ps1` drive a running widget and log its memory, CPU and GPU.
+- `MakeIcon.cs` draws the icon.
+
+`tests/build.ps1` builds them all.
