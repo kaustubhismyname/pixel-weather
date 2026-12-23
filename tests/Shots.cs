@@ -19,15 +19,14 @@ namespace PixelWeather
         {
             Palette P = d.PaletteAt(h);
             int hh = (int)h, mm = (int)((h - hh) * 60);
-            s.Moon = 125; s.MoonX = (time ? Clock.Left(12, false) - 24 : 128) / 2.0;
-            s.Render(d, P, h, 5, 5, 0, false, time ? Clock.Left(hh, false) : Overlay.TempLeft);
-            if (time) Clock.Draw(s.Idx, hh, mm, false); else Overlay.Temperature(s.Idx, M.Round(d.Temp(h)));
+            s.Moon = 125; s.MoonX = (time ? 108 : 128) / 2.0;
+            s.Render(d, P, h, 5, 5, 0, false, Overlay.TempLeft);
             Overlay.Strip(s.Idx, d, h, 0, 1e9, false);
             Words w = new Words();
-            w.Name = name; w.Line = (time ? M.Round(d.Temp(h)) + "\u00b0 " : "") + d.ConditionLabel(h, false);
-            w.Hour = time ? Day.HourLabel(h, false) : Day.TimeLabel(h, false); w.HourCell = Overlay.HourToCell(h); w.Axis = true; w.NameWidth = time ? 0.29 : 0.42;
+            w.Name = name; w.Line = d.ConditionLabel(h, false);
+            w.HourCell = Overlay.HourToCell(h); w.Axis = true; w.NameWidth = time ? 0.3 : 0.42;
             double lo = 99, hi = -99; for (int i = 0; i < 24; i++) { lo = Math.Min(lo, d.Temp(i)); hi = Math.Max(hi, d.Temp(i)); }
-            w.Range = "\u2191" + M.Round(hi) + "\u00b0 \u2193" + M.Round(lo) + "\u00b0"; w.Date = "Thu 24 Dec"; w.Fact = name == "Bergen" ? "Rain till 6 pm" : name == "Jaipur" ? "Rain at 9 pm" : h > 20 ? "Sunrise 6:12" : h < 12 ? "Snow till 2 pm" : "Feels like 19\u00b0"; w.Under = time ? 64 : 81; w.Half = !time ? null : hh < 12 ? "am" : "pm";
+            w.Range = (time ? M.Round(d.Temp(h)) + "\u00b0  " : "") + "\u2191" + M.Round(hi) + "\u00b0 \u2193" + M.Round(lo) + "\u00b0"; w.Date = "Thu 24 Dec" + (time ? "" : ", " + Day.TimeLabel(h, false)); w.Big = time ? (hh % 12 == 0 ? 12 : hh % 12) + ":" + mm.ToString("00") : M.Round(d.Temp(h)) + "\u00b0"; w.Fact = name == "Bergen" ? "Rain till 6 pm" : name == "Jaipur" ? "Rain at 9 pm" : h > 20 ? "Sunrise 6:12" : h < 12 ? "Snow till 2 pm" : "Feels like 19\u00b0"; w.Half = !time ? null : hh < 12 ? "am" : "pm";
             p.Resize(size);
             Native.RECT r;
             p.Draw(s.Idx, P, d.Solar(h), d.LevelsAt(h).Storm, false, w, out r);
@@ -42,6 +41,12 @@ namespace PixelWeather
         {
             Scene s = new Scene(); Presenter p = new Presenter();
             foreach (int size in new int[] { 276, 414, 552, 700, 828 }) Shot(s, p, MakeDay(Sky.Clear, 11, 24), 12.7, size, false, "Glen Orrin", "size-" + size);
+            Shot(s, p, MakeDay(Sky.Clear, 25, 30), 4.1, 276, false, "Chennai", "night");
+            Shot(s, p, MakeDay(Sky.PartlyCloudy, 25, 30), 15.6, 276, false, "Thiruvananthapuram", "day");
+            Shot(s, p, MakeDay(Sky.PartlyCloudy, 25, 30), 14.93, 276, true, "Chennai", "clock-day");
+            Shot(s, p, MakeDay(Sky.Snow, -14, -3), 10.5, 276, false, "Troms\u00f8", "cold");
+            Shot(s, p, MakeDay(Sky.Clear, 25, 30), 22.8, 276, true, "Thiruvananthapuram", "clock-night");
+            Shot(s, p, MakeDay(Sky.Clear, 25, 30), 4.1, 276, true, "Chennai", "clock");
             Shot(s, p, MakeDay(Sky.PartlyCloudy, 14, 27), 18.0, 483, false, "Jaipur", "sunset");
             Shot(s, p, MakeDay(Sky.Rain, 8, 14), 15.2, 483, false, "Bergen", "rain");
             Shot(s, p, MakeDay(Sky.Snow, -14, -3), 10.5, 483, false, "Troms\u00f8", "snow");

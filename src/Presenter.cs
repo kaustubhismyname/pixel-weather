@@ -21,14 +21,11 @@ namespace PixelWeather
     /// <summary>What the words on the card say.</summary>
     struct Words
     {
-        public string Name, Line, Hour, Range, Date, Fact, Half;
-        /// <summary>The row of cells that the date stands at.</summary>
-        public int Under;
-        public double HourCell; public bool Clock24, Axis; public double NameWidth;
+        public string Name, Line, Hour, Range, Date, Fact, Half, Big; public double HourCell; public bool Clock24, Axis; public double NameWidth;
         public bool Same(Words o)
         {
             return Name == o.Name && Line == o.Line && Hour == o.Hour && HourCell == o.HourCell && Clock24 == o.Clock24 && Axis == o.Axis && NameWidth == o.NameWidth
-                && Range == o.Range && Date == o.Date && Fact == o.Fact && Half == o.Half && Under == o.Under;
+                && Range == o.Range && Date == o.Date && Fact == o.Fact && Half == o.Half && Big == o.Big;
         }
     }
 
@@ -55,7 +52,7 @@ namespace PixelWeather
         bool all = true;
 
         Words words;
-        readonly Label[] labels = new Label[11];
+        readonly Label[] labels = new Label[12];
         int[] ink = new int[4]; int skyInk;
         static readonly PrivateFontCollection fonts = LoadFont();
         static IntPtr fontData;
@@ -369,16 +366,13 @@ namespace PixelWeather
         void LayOut()
         {
             // Name, line, hour and the four marks under the strip.
-            float name = Cq(25, 15), line = Cq(17, 12), hour = Cq(18, 13), axis = Cq(14, 11);
+            float name = Cq(25, 15), line = Cq(17, 12), hour = line, axis = Cq(14, 11);
             double left = CardW * 0.0704, top = CardH * 0.0483;
             int max = (int)(CardW * words.NameWidth);
             Set(0, words.Name, name, max, 3, true);
             Place(0, left, top, name * 1.12, 0);
             Set(1, words.Line, line, max, 3, true);
             Place(1, left, top + name * 1.12 + Cq(2, 0), line * 1.41, 0);
-            // The day's range below that; on the right, under the numbers, the date and what matters now.
-            Set(7, words.Range, line, max, 3, true, true);
-            Place(7, left, top + name * 1.12 + Cq(2, 0) + line * 1.41, line * 1.41, 0);
             double cell = CardW / (double)CW, base18 = Cq(18, 0);
             Set(2, words.Hour, hour, CardW / 2, 3, false);
             if (labels[2] != null)
@@ -386,14 +380,24 @@ namespace PixelWeather
                 double half = labels[2].W / 2.0 + CardW * 0.03;
                 Place(2, M.Clamp(words.HourCell * cell, half, CardW - half), CardH * 0.76 + base18 - 0.66 * hour, hour * 1.33, 0.5);
             }
-            double right = CardW - left, below = words.Under * cell;
-            Set(8, words.Date, line, CardW / 2, 3, true, true);
-            Place(8, right, below, line * 1.3, 1);
-            Set(9, words.Fact, line, CardW / 2, 3, true, true);
-            Place(9, right, below + line * 1.3, line * 1.3, 1);
-            float half12 = Cq(16, 11);
+            double right = CardW - left;
+            // The number, in the words' own letters; a time is longer, so it is set smaller.
+            bool clock = words.Big != null && words.Big.IndexOf(':') > 0;
+            float big = clock ? Cq(67, 38) : Cq(92, 52), half12 = Cq(17, 12);
             Set(10, words.Half, half12, CardW / 4, 3, true, true);
-            Place(10, right, Clock.FOOT * cell - half12 * 0.98, half12 * 1.28, 1);
+            double room = labels[10] == null ? 0 : labels[10].W - 2 * PAD + half12 * 0.25;
+            Set(11, words.Big, big, CardW / 2, 3, true);
+            Place(11, right - room, top - big * 0.17, big * 1.2, 1);
+            Place(10, right, top + big * 0.755 - half12 * 0.98, half12 * 1.28, 1);
+            // The day's range belongs to the number above it.
+            Set(7, words.Range, line, CardW / 2, 3, true, true);
+            Place(7, right, top + big * 0.93, line * 1.3, 1);
+            // On the dark ground, clear of the picture: the date to the left, what matters now to the right.
+            double ground = CardH * 0.76 + base18 - 0.66 * hour;
+            Set(8, words.Date, line, CardW * 3 / 5, 3, false);
+            Place(8, left, ground, line * 1.33, 0);
+            Set(9, words.Fact, line, CardW / 2, 3, false);
+            Place(9, right, ground, line * 1.33, 1);
             for (int i = 0; i < 4; i++)
             {
                 string t = !words.Axis ? null : i == 0 && !words.Clock24 ? "12 am" : Day.HourLabel(i * 6, words.Clock24);
@@ -426,7 +430,7 @@ namespace PixelWeather
             {
                 sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces;
                 sf.Trimming = StringTrimming.EllipsisCharacter;
-                g1.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                g1.TextRenderingHint = TextRenderingHint.AntiAlias;
                 SizeF s = g1.MeasureString(text, f, new SizeF(100000, 1000), sf);
                 int w = Math.Min(max, (int)Math.Ceiling(s.Width) + 1), h = (int)Math.Ceiling(s.Height);
                 l.W = w + 2 * PAD; l.H = h + 2 * PAD;
@@ -434,7 +438,7 @@ namespace PixelWeather
                 {
                     using (Graphics g = Graphics.FromImage(bm))
                     {
-                        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                        g.TextRenderingHint = TextRenderingHint.AntiAlias;
                         g.DrawString(text, f, Brushes.White, new RectangleF(PAD, PAD, w, h + 2), sf);
                     }
                     l.Cover = new byte[l.W * l.H];

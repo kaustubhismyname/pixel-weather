@@ -225,15 +225,13 @@ namespace PixelWeather
                 Palette P = d.PaletteAt(h);
                 int hh, mm;
                 BigTime(h, out hh, out mm);
-                int left = set.BigTime ? Clock.Left(hh, set.Clock24) : Overlay.TempLeft;
+                const int left = Overlay.TempLeft;
                 scene.Moon = Facts.Moon(DateTime.UtcNow);
                 scene.South = set.Lat < 0;
-                scene.MoonX = (set.BigTime ? Clock.Left(12, set.Clock24) - 24 : 128) / 2.0;
+                scene.MoonX = (set.BigTime ? (set.Clock24 ? 116 : 108) : 128) / 2.0;
                 scene.Render(d, P, h, t, rainT, flash, since < 400, left);
-                if (set.BigTime) Clock.Draw(scene.Idx, hh, mm, set.Clock24);
-                else if (!idle) Overlay.Temperature(scene.Idx, temp);
                 Overlay.Strip(scene.Idx, d, h, press, shake, idle);
-                Say(d, h, hh, idle, left);
+                Say(d, h, hh, mm, idle);
                 Native.RECT dirty;
                 if (print.Draw(scene.Idx, P, d.Solar(h), lv.Storm, invert, words, out dirty)) Present(dirty, false);
             }
@@ -249,8 +247,10 @@ namespace PixelWeather
             hh = (m / 60) % 24; mm = m % 60;
         }
         double saidHour = -1;
-        void Say(Day d, double h, int hh, bool idle, int left)
+        void Say(Day d, double h, int hh, int mm, bool idle)
         {
+            words.Big = set.BigTime ? (set.Clock24 ? hh.ToString("00") : (hh % 12 == 0 ? 12 : hh % 12).ToString()) + ":" + mm.ToString("00")
+                : idle ? null : M.Round(temp) + "\u00b0";
             words.HourCell = Overlay.HourToCell(h);
             if (!wordsStale && saidHour == h) return;
             saidHour = h; wordsStale = false;
@@ -258,9 +258,8 @@ namespace PixelWeather
             words.Axis = true;
             words.Clock24 = set.Clock24;
             words.Half = !set.BigTime || set.Clock24 ? null : hh < 12 ? "am" : "pm";
-            words.Under = set.BigTime ? 64 : 81;
             words.Range = words.Date = words.Fact = null;
-            words.NameWidth = set.BigTime ? (left / (double)Scene.K - 12.5) / 138 : idle ? 0.86 : 0.42;
+            words.NameWidth = idle && !set.BigTime ? 0.86 : set.BigTime ? 0.3 : 0.42;
             string time = live && !set.BigTime ? Day.TimeLabel(M.Round(h * 60) / 60.0, set.Clock24) : Day.HourLabel(h, set.Clock24);
             if (idle)
             {
@@ -270,11 +269,12 @@ namespace PixelWeather
             else
             {
                 string sky = d.ConditionLabel(h, set.Clock24);
-                words.Line = set.BigTime ? M.Round(d.Temp(h)) + "\u00b0 " + sky : sky;
-                words.Hour = time;
+                words.Line = sky;
+                words.Hour = live ? null : time;
                 DateTime local = DateTime.UtcNow.AddSeconds(forecast.Offset);
-                words.Date = local.ToString("ddd d MMM");
-                words.Range = forecast.Range(local, set.Fahrenheit);
+                // At rest the time stands with the date; while the hours are looked through it follows the hand.
+                if (live) words.Date = local.ToString("ddd d MMM") + (set.BigTime ? "" : ", " + time);
+                words.Range = (set.BigTime ? M.Round(d.Temp(h)) + "\u00b0  " : "") + forecast.Range(local, set.Fahrenheit);
                 // What comes next is said of now, not of an hour that is being looked at.
                 if (live) words.Fact = forecast.Fact(local, set.Fahrenheit, set.Clock24, sky.StartsWith("Sunset"));
             }

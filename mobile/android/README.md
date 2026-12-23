@@ -21,4 +21,4 @@ Measured on a moto g73 5G (Android 14): the lake moves 10 times a second, rain a
 
 `build.ps1` needs a JDK 17 and Google's command-line tools in `mobile/.sdk` (build-tools 34.0.0, platform android-34). `signing/` is made on the first build and is not in git. Keep a copy of it: without it, an update cannot be installed over an earlier version.
 
-`Clock.java` and `Facts.java` have twins in `src/`: change both. `tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, `FactsTest.java` checks the moon and the line, `Moons.java` draws the moon to look at, and the scripts try the app on a phone over USB.
+`Facts.java` has a twin in `src/`: change both. `tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, `FactsTest.java` checks the moon and the line, `Moons.java` draws the moon to look at, and the scripts try the app on a phone over USB.
