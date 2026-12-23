@@ -28,7 +28,11 @@ It needs Windows 10 or 11 with .NET Framework 4.8, which is part of Windows 11 a
 
 ## How light it is
 
-@@NUMBERS@@
+Measured over ten minutes on a laptop with an i5-13450HX (16 threads), while also being dragged about now and then:
+
+- **Memory:** 25 to 31 MB, and steady.
+- **Processor:** 0.2% of the whole in clear weather, 0.4% in rain, and practically none while covered.
+- **Graphics card:** Windows lists no use by the widget itself. Windows does a little work to put it on the screen, too little to tell apart from the rest.
 
 It draws 12 frames a second (24 in rain), and nothing at all while other windows cover it, the PC is locked or the screen is off. Battery saver halves the rate. *Animation* in the menu turns the movement off.
 
