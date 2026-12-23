@@ -14,7 +14,8 @@ turned on may refuse it completely.
 USE
 Move:     drag the picture
 Resize:   drag an edge or a corner
-The day:  drag along the bars at the bottom
+The day:  drag along the bars at the bottom, click the sky to return
+Colours:  they follow your wallpaper (right-click to turn that off)
 Settings: right-click (12 or 24 hours, city, size and more)
 Lost it:  start PixelWeather.exe again
 

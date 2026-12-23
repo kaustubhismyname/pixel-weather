@@ -121,20 +121,28 @@ namespace PixelWeather
             string[] parts = hexes.Split(' ');
             Lab = new double[parts.Length][];
             for (int i = 0; i < parts.Length; i++) Lab[i] = HexToLab(parts[i]);
+            Tone = tone;
+            Fill();
+        }
+        /// <summary>The same light in other colours.</summary>
+        public Inks(double[][] lab, double[] tone) { Lab = lab; Tone = tone; Fill(); }
+        void Fill()
+        {
             bool light = Lab[4][0] > 0.5;
             double[] shadow = Mix(Lab[4], Lab[light ? 1 : 0], light ? 0.26 : 0.6);
-            Rgb = new int[parts.Length + 1][];
-            for (int i = 0; i < parts.Length; i++) Rgb[i] = ToRgb(Lab[i]);
-            Rgb[parts.Length] = ToRgb(shadow);
-            Tone = tone;
+            Rgb = new int[Lab.Length + 1][];
+            for (int i = 0; i < Lab.Length; i++) Rgb[i] = ToRgb(Lab[i]);
+            Rgb[Lab.Length] = ToRgb(shadow);
         }
         static double ToLinear(double c) { return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
         static double ToGamma(double c) { return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055; }
         static double[] HexToLab(string x)
         {
-            double r = ToLinear(Convert.ToInt32(x.Substring(0, 2), 16) / 255.0);
-            double g = ToLinear(Convert.ToInt32(x.Substring(2, 2), 16) / 255.0);
-            double b = ToLinear(Convert.ToInt32(x.Substring(4, 2), 16) / 255.0);
+            return LabOf(Convert.ToInt32(x.Substring(0, 2), 16), Convert.ToInt32(x.Substring(2, 2), 16), Convert.ToInt32(x.Substring(4, 2), 16));
+        }
+        public static double[] LabOf(int red, int green, int blue)
+        {
+            double r = ToLinear(red / 255.0), g = ToLinear(green / 255.0), b = ToLinear(blue / 255.0);
             double l = Math.Pow(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 1 / 3.0);
             double m = Math.Pow(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 1 / 3.0);
             double s = Math.Pow(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b, 1 / 3.0);
@@ -158,6 +166,21 @@ namespace PixelWeather
                 Channel(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
                 Channel(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s) };
         }
+        /// <summary>A colour as vivid as asked for, or as a screen can show at that lightness.</summary>
+        public static double[] Within(double l, double c, double h)
+        {
+            double[] q = null;
+            for (int n = 0; n < 40; n++)
+            {
+                q = new double[] { l, c * Math.Cos(h), c * Math.Sin(h) };
+                double x = q[0] + 0.3963377774 * q[1] + 0.2158037573 * q[2], y = q[0] - 0.1055613458 * q[1] - 0.0638541728 * q[2], z = q[0] - 0.0894841775 * q[1] - 1.291485548 * q[2];
+                x = x * x * x; y = y * y * y; z = z * z * z;
+                double r = 4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z, g = -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z, b = -0.0041960863 * x - 0.7034186147 * y + 1.707614701 * z;
+                if (Math.Min(r, Math.Min(g, b)) > -0.002 && Math.Max(r, Math.Max(g, b)) < 1.002) break;
+                c *= 0.93;
+            }
+            return q;
+        }
         public static double[] Mix(double[] a, double[] b, double t)
         {
             double[] o = new double[a.Length];
@@ -171,6 +194,83 @@ namespace PixelWeather
         public double H;
         public Inks Set;
         public Stop(double h, Inks set) { H = h; Set = set; }
+    }
+
+    /// <summary>
+    /// The colours of a wallpaper, and how the day's inks lean towards them. How light an ink is barely changes, as the
+    /// picture and the words rest on that; its hue turns to one of two of the wallpaper's own, and it is as vivid as the wallpaper is.
+    /// </summary>
+    sealed class Tint
+    {
+        const double COOL = 235, WARM = 45, APART = 50, ACROSS = 110;
+        readonly double cool, warm, vivid, bright;
+
+        /// <summary>The way from one hue to another, -180 to 180.</summary>
+        static double Turn(double from, double to)
+        {
+            double d = (to - from) % 360;
+            return d > 180 ? d - 360 : d < -180 ? d + 360 : d;
+        }
+        static double Hue(double[] q) { return Math.Atan2(q[2], q[1]) * 180 / Math.PI; }
+
+        /// <summary>From colours of the wallpaper and how much of it each one takes.</summary>
+        public Tint(double[][] lab, double[] weight)
+        {
+            double[] bins = new double[36];
+            double all = 0, sum = 0, l = 0;
+            for (int i = 0; i < lab.Length; i++)
+            {
+                double c = M.Hypot(lab[i][1], lab[i][2]), h = Hue(lab[i]);
+                all += weight[i]; sum += weight[i] * c; l += weight[i] * lab[i][0];
+                // Almost grey has no hue to speak of.
+                double w = weight[i] * Math.Max(0, c - 0.008);
+                for (int b = 0; b < 36; b++) bins[b] += w * Math.Max(0, 1 - Math.Abs(Turn(h, b * 10)) / 25);
+            }
+            l /= all;
+            int first = 0;
+            for (int b = 1; b < 36; b++) if (bins[b] > bins[first]) first = b;
+            int second = -1;
+            for (int b = 0; b < 36; b++)
+                if (Math.Abs(Turn(first * 10, b * 10)) >= APART && bins[b] > bins[first] * 0.12 && (second < 0 || bins[b] > bins[second])) second = b;
+            double one = first * 10, two = second * 10;
+            if (bins[first] <= 0) { cool = COOL; warm = WARM; }
+            else if (second >= 0)
+            {
+                // The way round that keeps sunsets the warmer.
+                bool swap = Math.Abs(Turn(COOL, one)) + Math.Abs(Turn(WARM, two)) > Math.Abs(Turn(COOL, two)) + Math.Abs(Turn(WARM, one));
+                cool = swap ? two : one;
+                warm = swap ? one : two;
+            }
+            else if (Math.Abs(Turn(COOL, one)) < Math.Abs(Turn(WARM, one)))
+            {
+                cool = one;
+                warm = one + M.Clamp(Turn(one, WARM), -ACROSS, ACROSS);
+            }
+            else
+            {
+                warm = one;
+                cool = one + M.Clamp(Turn(one, COOL), -ACROSS, ACROSS);
+            }
+            vivid = M.Clamp01(sum / all / 0.1);
+            bright = l > 0.4 ? Math.Min(1, (l - 0.4) / 0.35) : (l - 0.4) / 0.4;
+        }
+
+        public Inks Dye(Inks set)
+        {
+            double[][] o = new double[set.Lab.Length][];
+            for (int i = 0; i < o.Length; i++)
+            {
+                double[] q = set.Lab[i];
+                double l = q[0], c = M.Hypot(q[1], q[2]) * M.Lerp(0.4, 1.2, vivid), h = Hue(q);
+                double to = Math.Abs(Turn(WARM, h)) < 75 ? warm : cool;
+                // A quarter of the way it came from stays, so that no two hours look the same.
+                h = (to + M.Clamp(Turn(to, h) * 0.25, -25, 25)) * Math.PI / 180;
+                // By a bright wallpaper the dark is less deep, by a dark one the light a little less glaring.
+                l += bright > 0 ? bright * 0.2 * (1 - l) * (1 - l) : bright * 0.05 * l;
+                o[i] = Inks.Within(l, c, h);
+            }
+            return new Inks(o, set.Tone);
+        }
     }
 
     sealed class Palette
@@ -381,6 +481,12 @@ namespace PixelWeather
             List<Stop> kept = new List<Stop>();
             for (int i = 0; i < all.Count; i++) if (i == 0 || all[i].H - all[i - 1].H > 0.05) kept.Add(all[i]);
             return kept.ToArray();
+        }
+
+        /// <summary>Gives the day the colours of a wallpaper.</summary>
+        public void Dress(Tint t)
+        {
+            for (int i = 0; i < stops.Length; i++) stops[i] = new Stop(stops[i].H, t.Dye(stops[i].Set));
         }
 
         public Palette PaletteAt(double h)

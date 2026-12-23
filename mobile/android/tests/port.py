@@ -12,7 +12,7 @@ def common(s):
     s = re.sub(r'^(        +)const ', r'\1final ', s, flags=re.M)
     s = re.sub(r'\bconst ', 'static final ', s)
     s = re.sub(r'\bbool\b', 'boolean', s); s = re.sub(r'\bstring\b', 'String', s)
-    for a in 'Min Max Abs Floor Sqrt Sin Cos Exp Pow'.split(): s = s.replace(f'Math.{a}(', f'Math.{a.lower()}(')
+    for a in 'Min Max Abs Floor Sqrt Sin Cos Exp Pow Atan2'.split(): s = s.replace(f'Math.{a}(', f'Math.{a.lower()}(')
     s = s.replace('Math.Ceiling(', 'Math.ceil(')
     s = re.sub(r'foreach \((\S+) (\w+) in ', r'for (\1 \2 : ', s)
     s = re.sub(r'^( *)unchecked$', '', s, flags=re.M)

@@ -6,6 +6,7 @@ The original source is not kept here, as it is chatcn's to share. To compare wit
 - https://chatcn.dev/r/pixel-weather.json as `reference/pixel-weather.tsx`
 
 - `make-golden.mjs` draws 952 frames with the original (`node --experimental-strip-types tests/make-golden.mjs`).
+- `Walls.cs` draws the card in the colours of any wallpapers given to it, to look at.
 - `FactsTest.cs` checks the moon's phase and the line of what matters now.
 - `Golden.cs` draws the same frames with the port and compares every cell, colour and label.
 - `Even.cs` checks that no cell is wider than another at 121 sizes.

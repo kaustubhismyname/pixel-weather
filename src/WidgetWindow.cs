@@ -22,7 +22,9 @@ namespace PixelWeather
         readonly Presenter print = new Presenter();
         readonly Stopwatch watch = Stopwatch.StartNew();
         readonly Native.WinEventProc onForeground; // kept, so it is not collected
-        static readonly Day LOADING = MakeLoading();
+        Day loading = MakeLoading();
+        /// <summary>The wallpaper's colours, which the day wears, and what they were read from.</summary>
+        Tint tint, dayTint; string wall = ""; double wallAt;
 
         Forecast forecast; string trouble; bool fetching; int fetchNo, misses; double fetchAt;
         volatile Forecast arrived; volatile int arrivedNo;
@@ -30,13 +32,13 @@ namespace PixelWeather
 
         // The hour glides on a damped spring, as in the original.
         enum Mode { Rest, Drag, Fling }
-        Mode mode; bool live = true; double hour, speed, target, press, temp, tempSpeed, holdUntil;
+        Mode mode; bool live = true; double hour, speed, target, press, temp, tempSpeed; bool returning;
         readonly double[] trailT = new double[16], trailH = new double[16]; int trail;
         double last, owed, calm, struck = -1e9, nextStrike;
         readonly double[] drawn = new double[10]; Day drawnDay; Words words; bool wordsStale = true;
 
         // The hand.
-        enum Hold { None, Move, Size, Hours }
+        enum Hold { None, Move, Size, Hours, Click }
         Hold hold; int gripX, gripY, startW, startX, startY; Native.POINT grab; bool shifted;
         bool raised, covered, fullScreen, locked, displayOff, saver, systemStill, menuOpen; int pace; int cardX, cardY;
 
@@ -62,6 +64,7 @@ namespace PixelWeather
             Native.RegisterPowerSettingNotification(Handle, ref display, 0);
             ReadSystem();
             LoadCache();
+            ReadWallpaper();
             Settle(set.Size);
             hour = target = NowHour();
             temp = Math.Round(CurrentDay().Temp(hour));
@@ -80,16 +83,31 @@ namespace PixelWeather
             return forecast != null ? DateTime.UtcNow.AddSeconds(forecast.Offset) : DateTime.Now;
         }
         double NowHour() { DateTime t = PlaceTime(); return t.Hour + t.Minute / 60.0; }
-        bool Waiting { get { return day == null || day == LOADING; } }
+        bool Waiting { get { return day == null || day == loading; } }
 
         Day CurrentDay()
         {
             DateTime d = PlaceTime().Date;
-            if (day != null && dayOf == forecast && dayDate == d && dayUnit == set.Fahrenheit) return day;
-            dayOf = forecast; dayDate = d; dayUnit = set.Fahrenheit;
-            day = (forecast == null ? null : forecast.DayOf(d, set.Fahrenheit)) ?? LOADING;
+            if (day != null && dayOf == forecast && dayDate == d && dayUnit == set.Fahrenheit && dayTint == tint) return day;
+            if (dayTint != tint) { loading = MakeLoading(); if (tint != null) loading.Dress(tint); }
+            dayOf = forecast; dayDate = d; dayUnit = set.Fahrenheit; dayTint = tint;
+            day = forecast == null ? null : forecast.DayOf(d, set.Fahrenheit);
+            if (day != null && tint != null) day.Dress(tint);
+            if (day == null) day = loading;
             wordsStale = true;
             return day;
+        }
+        /// <summary>Whether the wallpaper is another than before. It is only opened when it is.</summary>
+        bool ReadWallpaper()
+        {
+            wallAt = Now + 60000;
+            string mark = "";
+            try { if (set.Match) mark = Wallpaper.Mark(); }
+            catch (Exception e) { Program.Log(e); }
+            if (mark == wall) return false;
+            wall = mark;
+            tint = mark.Length == 0 ? null : Wallpaper.Read();
+            return true;
         }
         void LoadCache()
         {
@@ -173,7 +191,7 @@ namespace PixelWeather
             double nowHour = Math.Min(NowHour(), 23.999);
 
             if (live) { hour = target = nowHour; mode = Mode.Rest; speed = 0; }
-            else if (mode == Mode.Rest && now > holdUntil) { target = nowHour; mode = Mode.Fling; holdUntil = -1; }
+            else if (returning) target = nowHour;
             double to = Math.Round(d.Temp(M.Clamp(hour, 0, d.Last)), MidpointRounding.AwayFromZero);
             const double DT = 1 / 240.0;
             for (; owed >= DT; owed -= DT)
@@ -185,7 +203,8 @@ namespace PixelWeather
                     if (Math.Abs(hour - target) < 0.006 && Math.Abs(speed) < 0.05)
                     {
                         hour = target; speed = 0; mode = Mode.Rest;
-                        if (holdUntil < 0) { live = true; wordsStale = true; }
+                        if (returning) { live = true; returning = false; }
+                        wordsStale = true;
                     }
                 }
                 press += ((mode == Mode.Drag ? 1 : 0) - press) * Math.Min(1, DT * 18);
@@ -277,6 +296,11 @@ namespace PixelWeather
                 words.Range = (set.BigTime ? M.Round(d.Temp(h)) + "\u00b0  " : "") + forecast.Range(local, set.Fahrenheit);
                 // What comes next is said of now, not of an hour that is being looked at.
                 if (live) words.Fact = forecast.Fact(local, set.Fahrenheit, set.Clock24, sky.StartsWith("Sunset"));
+                else if (mode == Mode.Rest)
+                {
+                    // On the side where the hour is not.
+                    if (h < 11.5) words.Fact = "Click sky to reset"; else words.Date = "Click sky to reset";
+                }
             }
         }
 
@@ -354,6 +378,7 @@ namespace PixelWeather
         {
             if (locked || displayOff || hold != Hold.None) return;
             if (Now > fetchAt && !fetching) Fetch();
+            if (Now > wallAt && ReadWallpaper()) Frame(true);
             bool under;
             covered = IsCovered(out under);
             IntPtr frontWindow = Native.GetForegroundWindow();
@@ -373,8 +398,8 @@ namespace PixelWeather
             // Rested ones still tell the right time.
             if (covered)
             {
-                // Out of sight it goes straight back to now, rather than gliding there once it is seen again.
-                if (!live) { live = true; wordsStale = true; Frame(true); }
+                // Out of sight it is there at once, rather than gliding once it is seen again.
+                if (mode == Mode.Fling) { hour = target; speed = 0; mode = Mode.Rest; if (returning) { live = true; returning = false; } wordsStale = true; Frame(true); }
                 else if (pace != 0) Frame(false);
                 Pace(0);
             }
@@ -458,17 +483,18 @@ namespace PixelWeather
             if (gripX != 0 || gripY != 0) hold = Hold.Size;
             else if (OnHours(y))
             {
-                hold = Hold.Hours; live = false; mode = Mode.Drag; trail = 0; wordsStale = true;
+                hold = Hold.Hours; live = false; returning = false; mode = Mode.Drag; trail = 0; wordsStale = true;
                 target = HourUnder(grab.X);
                 Frame(false);
             }
             else if (!set.Locked) hold = Hold.Move;
+            else if (!live) hold = Hold.Click;
             else return;
             Native.SetCapture(Handle);
         }
         void Move()
         {
-            if (hold == Hold.None) return;
+            if (hold == Hold.None || hold == Hold.Click) return;
             Native.POINT p;
             Native.GetCursorPos(out p);
             int dx = p.X - grab.X, dy = p.Y - grab.Y;
@@ -521,11 +547,15 @@ namespace PixelWeather
                 if (thrown) speed = M.Clamp(v, -70, 70);
                 target = M.Clamp(M.Round(thrown ? hour + v * 0.32 : target), 0, CurrentDay().Last);
                 mode = Mode.Fling;
-                holdUntil = now + 6000;
                 Frame(false);
                 return;
             }
-            if (!shifted) return;
+            if (!shifted)
+            {
+                // A click on the picture brings it back to now.
+                if ((was == Hold.Move || was == Hold.Click) && !live) { returning = true; target = Math.Min(NowHour(), 23.999); mode = Mode.Fling; wordsStale = true; Frame(false); }
+                return;
+            }
             Remember();
             Settle(print.CardW);
             Frame(true);
@@ -541,7 +571,7 @@ namespace PixelWeather
             Grip(x, y, out gx, out gy);
             if (hold == Hold.Size) { gx = gripX; gy = gripY; }
             else if (hold != Hold.None) gx = gy = 0;
-            int id = gx != 0 && gy != 0 ? (gx == gy ? 32642 : 32643) : gx != 0 ? 32644 : gy != 0 ? 32645 : OnHours(y) ? 32649 : 32512;
+            int id = gx != 0 && gy != 0 ? (gx == gy ? 32642 : 32643) : gx != 0 ? 32644 : gy != 0 ? 32645 : OnHours(y) || !live ? 32649 : 32512;
             Native.SetCursor(Native.LoadCursor(IntPtr.Zero, (IntPtr)id));
         }
 
@@ -573,6 +603,7 @@ namespace PixelWeather
             Item(m, 7, "Always on to&p", set.OnTop);
             Item(m, 8, "Loc&k position and size", set.Locked);
             Item(m, 9, "&Animation", set.Animate);
+            Item(m, 13, "&Match my wallpaper", set.Match);
             Item(m, 10, "Start with &Windows", starts);
             Native.AppendMenu(m, LINE, IntPtr.Zero, null);
             Item(m, 11, "A&bout", false);
@@ -607,9 +638,10 @@ namespace PixelWeather
                 case 7: set.OnTop = !set.OnTop; raised = false; Layer(); break;
                 case 8: set.Locked = !set.Locked; break;
                 case 9: set.Animate = !set.Animate; break;
+                case 13: set.Match = !set.Match; ReadWallpaper(); break;
                 case 10: Settings.StartsWithWindows = !starts; return;
                 case 11:
-                    MessageBox.Show("Pixel Weather for Windows 1.1\n\nThe picture is chatcn's \u201cPixel weather\u201d (chatcn.dev), redrawn as a native widget.\nIt is not made or endorsed by chatcn.\n\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).",
+                    MessageBox.Show("Pixel Weather for Windows 1.2\n\nThe picture is chatcn's \u201cPixel weather\u201d (chatcn.dev), redrawn as a native widget.\nIt is not made or endorsed by chatcn.\n\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).",
                         "Pixel Weather", MessageBoxButtons.OK);
                     return;
                 case 12: set.Save(); DestroyHandle(); Application.ExitThread(); return;
@@ -665,7 +697,7 @@ namespace PixelWeather
                 case 0x7E: // the screens changed
                     if (hold == Hold.None) { int w = print.CardW; Settle(w); Frame(true); Present(new Native.RECT(), true); Layer(); }
                     break;
-                case 0x1A: ReadSystem(); break;
+                case 0x1A: ReadSystem(); wallAt = Now + 500; break; // the wallpaper too, once Windows has put it in place
                 case 0x2B1: // locked, unlocked
                     if ((int)m.WParam == 7) { locked = true; Pace(0); }
                     else if ((int)m.WParam == 8) { locked = false; Watch(); }

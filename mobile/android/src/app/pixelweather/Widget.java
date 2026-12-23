@@ -29,13 +29,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** The widget on the home screen. It draws itself when the minute turns, and never wakes a sleeping phone to do so. */
 public final class Widget extends AppWidgetProvider {
     private static final String TICK = "app.pixelweather.TICK", LOOK = "app.pixelweather.LOOK", BACK = "app.pixelweather.BACK";
-    /** How long another hour stays before the picture returns to now. */
-    private static final long LOOKING = 10000;
     /** Counts the taps on the hours, so that only the last of several is drawn in full. */
     private static final AtomicInteger taps = new AtomicInteger();
     private static String readFrom;
     private static Forecast read;
     private static Day waiting;
+    private static Tint waitingIn;
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i.getAction();
@@ -44,11 +43,11 @@ public final class Widget extends AppWidgetProvider {
         Context app = c.getApplicationContext();
         if (LOOK.equals(a)) {
             taps.incrementAndGet();
-            Forecast.prefs(c).edit().putInt("look", i.getIntExtra("hour", 0)).putInt("look-at", i.getIntExtra("id", 0)).putLong("look-till", System.currentTimeMillis() + LOOKING).apply();
-            AlarmManager m = c.getSystemService(AlarmManager.class);
-            PendingIntent back = PendingIntent.getBroadcast(c, 0, new Intent(c, Widget.class).setAction(BACK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExact(AlarmManager.RTC, System.currentTimeMillis() + LOOKING + 50, back);
-            else m.setWindow(AlarmManager.RTC, System.currentTimeMillis() + LOOKING + 50, 1000, back);
+            Forecast.prefs(c).edit().putInt("look", i.getIntExtra("hour", 0)).putInt("look-at", i.getIntExtra("id", 0)).apply();
+        } else if (BACK.equals(a) || Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+            // The sky was tapped, or the phone starts afresh: back to now.
+            taps.incrementAndGet();
+            Forecast.prefs(c).edit().remove("look").remove("look-at").apply();
         }
         new Thread(() -> {
             try { drawAll(app, !TICK.equals(a) && !LOOK.equals(a) && !BACK.equals(a)); } finally { r.finish(); }
@@ -75,6 +74,8 @@ public final class Widget extends AppWidgetProvider {
         long now = System.currentTimeMillis(), next = (now / 60000 + 1) * 60000;
         if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExact(AlarmManager.RTC, next, tick(c));
         else m.setWindow(AlarmManager.RTC, next, 1000, tick(c));
+        Wallpaper.read(c);
+        Wallpaper.listen(c.getApplicationContext());
         SharedPreferences p = Forecast.prefs(c);
         if (p.contains("lat")) {
             FetchJob.hourly(c);
@@ -106,8 +107,10 @@ public final class Widget extends AppWidgetProvider {
         if (trim) { w += 16; h += 16; }
         SharedPreferences p = Forecast.prefs(c);
         int turn = taps.get();
-        int look = p.getInt("look-at", -1) == id && System.currentTimeMillis() < p.getLong("look-till", 0) ? p.getInt("look", 0) : -1;
+        int look = p.getInt("look-at", -1) == id ? p.getInt("look", -1) : -1;
         Card k = card(c, Math.round(w * d.density), Math.round(h * d.density), trim, look);
+        // The small size has no hours to look at.
+        if (look >= 0 && !k.large) { look = -1; k = card(c, Math.round(w * d.density), Math.round(h * d.density), trim, look); }
         k.stale = () -> taps.get() != turn;
         k.drawStill();
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
@@ -115,7 +118,7 @@ public final class Widget extends AppWidgetProvider {
         v.setContentDescription(android.R.id.background, says);
         boolean moves = p.getBoolean("moves", true) && !c.getSystemService(PowerManager.class).isPowerSaveMode() && ValueAnimator.areAnimatorsEnabled();
         String now = k.still.getWidth() + "x" + k.still.getHeight() + " " + moves + " " + p.getLong("fetched", 0) + " " + p.getString("lat", "") + p.getString("lon", "") + " " + p.getBoolean("fahrenheit", false) + " " + clock24(c);
-        now += " " + texts;
+        now += " " + texts + " " + Wallpaper.mark();
         long age = System.currentTimeMillis() - p.getLong(AT + id, 0);
         boolean same = now.equals(p.getString(FOR + id, null)) && age >= 0;
         // Several calls often come at once.
@@ -150,6 +153,7 @@ public final class Widget extends AppWidgetProvider {
             RemoteViews q = new RemoteViews(c.getPackageName(), R.layout.widget);
             q.setImageViewBitmap(R.id.still, k.still);
             for (int i : places) q.removeAllViews(i);
+            q.setOnClickPendingIntent(android.R.id.background, onPicture(c, id, look));
             m.partiallyUpdateAppWidget(id, q);
             p.edit().putInt("looked-" + id, look).remove(FOR + id).apply();
             Log.d("PixelWeather", "hour " + look + " in " + (System.nanoTime() - from) / 1000000 + " ms");
@@ -182,8 +186,7 @@ public final class Widget extends AppWidgetProvider {
             log.append(", ").append(a.frames.size()).append(" x ").append(a.millis).append(" ms ").append(a.frames.get(0).getWidth()).append("x").append(a.frames.get(0).getHeight());
         }
         boolean set = p.contains("lat");
-        Intent tap = set ? new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) : new Intent(c, SettingsActivity.class);
-        v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, set ? 1 : 2, tap, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        v.setOnClickPendingIntent(android.R.id.background, onPicture(c, id, look));
         v.removeAllViews(R.id.hours);
         if (k.large && set) {
             float cell = k.still.getWidth() / (float) Scene.CW;
@@ -200,6 +203,14 @@ public final class Widget extends AppWidgetProvider {
         p.edit().putString(FOR + id, now).putLong(AT + id, System.currentTimeMillis()).apply();
         Log.d("PixelWeather", "all in " + (System.nanoTime() - from) / 1000000 + " ms, " + bytes / 1024 + " KB" + log);
     }
+    /** A tap on the picture: back to now from another hour, else the phone's alarms. */
+    private static PendingIntent onPicture(Context c, int id, int look) {
+        int as = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (look >= 0) return PendingIntent.getBroadcast(c, id * 32 + 31, new Intent(c, Widget.class).setAction(BACK), as);
+        boolean set = Forecast.prefs(c).contains("lat");
+        Intent tap = set ? new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) : new Intent(c, SettingsActivity.class);
+        return PendingIntent.getActivity(c, set ? 1 : 2, tap, as);
+    }
     /** The hour in the city, to the minute. */
     private static double cityHour() {
         long now = System.currentTimeMillis();
@@ -211,6 +222,7 @@ public final class Widget extends AppWidgetProvider {
     private static String says = "";
 
     static synchronized Bitmap picture(Context c, int w, int h) {
+        Wallpaper.read(c);
         Card k = card(c, w, h, false, -1);
         k.drawStill();
         return k.still;
@@ -232,13 +244,15 @@ public final class Widget extends AppWidgetProvider {
         Day day = read == null ? null : read.dayOf(local, f);
         boolean idle = day == null;
         if (idle) {
-            if (waiting == null) {
+            if (waiting == null || waitingIn != Wallpaper.tint()) {
                 HourEntry[] e = new HourEntry[24];
                 for (int i = 0; i < 24; i++) e[i] = new HourEntry(0, Sky.Fog, 0.9);
                 waiting = new Day(e, Double.NaN, Double.NaN, false);
+                waitingIn = Wallpaper.tint();
+                if (waitingIn != null) waiting.Dress(waitingIn);
             }
             day = waiting;
-        }
+        } else if (Wallpaper.tint() != null) day.Dress(Wallpaper.tint());
         String city = p.getString("city", null), temp = idle ? null : M.Round(day.Temp(hour)) + "\u00b0";
         String line = idle ? (city == null ? "" : "No forecast") : day.ConditionLabel(hour, clock24).replace(" am", "").replace(" pm", "");
         // The numbers are the phone's own time, wherever the city is.
@@ -257,7 +271,9 @@ public final class Widget extends AppWidgetProvider {
             int[] r = read.range(local, f);
             high = r[0] + "\u00b0";
             low = r[1] + "\u00b0";
-            if (look < 0) fact = read.fact(local, f, clock24, line.startsWith("Sunset"));
+            // Once it rests at another hour it says how to come back.
+            if (look >= 0) fact = look == Math.rint(look) ? "Tap sky to reset" : "";
+            else fact = read.fact(local, f, clock24, line.startsWith("Sunset"));
         }
         String date = new SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(t.getTime());
         texts = date + "|" + fact + "|" + look;

@@ -4,11 +4,12 @@ A home screen widget: the time, the weather and the city over the moving picture
 
 - **Install:** open `PixelWeather.apk` on the phone and allow the install. Open the app, choose a city, tap "Add to home screen".
 - **Shows:** the time and date, the temperature with the day's high and low, the weather, the city, and one line of what matters now: rain, snow, storms or fog within 12 hours, a sunrise or sunset within two, how warm it feels if that differs by 3 degrees, or else the next sunrise or sunset.
-- **Large size:** made about square, it has the bars of the hours. Android has no dragging inside a widget, so they are tapped: the picture shows that hour of today and glides back to now after ten seconds, with the light and the land changing on the way.
+- **Large size:** made about square, it has the bars of the hours. Android has no dragging inside a widget, so they are tapped: the picture shows that hour of today until the sky is tapped. Then it glides back to now, with the light and the land changing on the way.
 - **Clock:** 12 hours with am/pm, or 24. It starts as the phone has it, and a switch in the app changes it.
+- **Colours:** follow the wallpaper: Android tells apps its colours, never the picture. A new wallpaper shows within a minute. "Match my wallpaper" in the app turns it off.
 - **Moon:** has its real phase. Where it stands in the sky is only for looks.
 - **Resize:** hold the widget and drag its edges. The pencil there changes the city.
-- **Tap:** opens the phone's alarms.
+- **Tap:** opens the phone's alarms, or returns to now from another hour.
 - **Movement:** can be switched off in the app. It rests while the widget is out of sight and while Battery Saver is on.
 
 ## How it moves
