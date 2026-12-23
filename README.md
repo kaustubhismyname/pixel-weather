@@ -1,12 +1,12 @@
-# Pixel Weather for Windows
+# Pixel Weather for Windows and Linux
 
 A small pixel world on your desktop that shows the time and the weather where you are. The sun, the light, the clouds, the rain and every colour follow the real hour and the real forecast.
 
 ![Four hours of weather](docs/screenshot.png)
 
-One file of about 200 KB. No browser inside, nothing to install.
+One file: about 200 KB on Windows, 2.2 MB on Linux. No browser inside, nothing to install.
 
-## Start
+## Start on Windows
 
 1. Download `PixelWeather.zip` and **unzip it** (right-click, *Extract All*) into a folder you will keep, such as `Documents\PixelWeather`.
 2. Double-click `PixelWeather.exe`.
@@ -16,6 +16,23 @@ One file of about 200 KB. No browser inside, nothing to install.
 
 It needs Windows 10 or 11 with .NET Framework 4.8, which is part of Windows 11 and of up-to-date Windows 10.
 
+## Start on Linux
+
+1. Unpack `PixelWeather-linux.tar.gz` into a folder you will keep.
+2. Double-click `PixelWeather` in it, or run `./PixelWeather` in a terminal.
+3. Type your city, press Enter, pick it from the list, and press OK.
+
+It needs a 64-bit Intel or AMD PC, a system from 2022 or later (glibc 2.34: Ubuntu 22.04, Mint 21, Debian 12, Fedora 36 or newer), and GTK 3 for its menu, which most desktops have.
+
+It is the same widget, drawn by the same code. What differs:
+
+- Its menu and city window look like the rest of your desktop.
+- It is an X11 program, so a Wayland desktop shows it through Xwayland. There it cannot see all other windows, so it may go on drawing while covered.
+- Wallpaper colours work on GNOME, KDE Plasma and XFCE, and on simple desktops that announce their wallpaper the usual way.
+- In WSL it is an ordinary window among the others, not one that stays on the desktop.
+
+So far it has been run on Ubuntu 24.04 in WSL only, on a test desktop, not on a PC with Linux installed.
+
 ## Use
 
 - **Move it:** drag the picture.
@@ -23,28 +40,32 @@ It needs Windows 10 or 11 with .NET Framework 4.8, which is part of Windows 11 a
 - **Look through the day:** drag along the bars at the bottom. Click the sky to return to now.
 - **It shows:** the city, the weather, the day's high and low, the date, and one line of what matters now, such as "Rain at 4 pm", "Feels like" or the next sunrise. The moon has its real phase.
 - **Its colours follow your wallpaper:** nights, mornings, sunsets, rain and snow take on its hues, and change when it does. Turn off *Match my wallpaper* in the right-click menu for the original colours. A moving wallpaper from another program is not seen; it goes by the one set in Windows.
-- **Everything else:** right-click. Sizes, temperature or time as the big numbers, °C or °F, 12 (with am/pm) or 24 hours, city, always on top, lock, animation, start with Windows, exit.
-- **Lost it?** Start `PixelWeather.exe` again and it comes to the front.
+- **Everything else:** right-click. Sizes, temperature or time as the big numbers, °C or °F, 12 (with am/pm) or 24 hours, city, always on top, lock, animation, start with Windows (on Linux: start when I log in), exit.
+- **Lost it?** Start the program again and it comes to the front.
 
-**To remove it:** turn off *Start with Windows* in the menu, choose *Exit*, and delete the folder.
+**To remove it:** turn off *Start with Windows* (*Start when I log in*) in the menu, choose *Exit*, and delete the folder.
 
 ## How light it is
 
-Measured over ten minutes on a laptop with an i5-13450HX (16 threads), while also being dragged about now and then:
+**Windows,** measured over ten minutes on a laptop with an i5-13450HX (16 threads), while also being dragged about now and then:
 
 - **Memory:** 25 to 31 MB, and steady.
 - **Processor:** 0.2% of the whole in clear weather, 0.4% in rain, and practically none while covered.
 - **Graphics card:** Windows lists no use by the widget itself. Windows does a little work to put it on the screen, too little to tell apart from the rest.
 
+**Linux,** measured for some seconds at a time in WSL on the same laptop: 11 to 13 MB, about 21 MB after a lot of looking through the hours, and 2% (3% in rain) of one of the 16 threads. Practically none while covered.
+
 It draws 12 frames a second (24 in rain), and nothing at all while other windows cover it, the PC is locked or the screen is off. Battery saver halves the rate. *Animation* in the menu turns the movement off.
 
 ## Privacy
 
-It sends the name you search for, and your city's position rounded to about a kilometre, to [Open-Meteo](https://open-meteo.com) for the forecast, once an hour. There is no account, no tracking and no other connection. The wallpaper is only looked at on your PC. Settings stay in the program's own folder.
+It sends the name you search for, and your city's position rounded to about a kilometre, to [Open-Meteo](https://open-meteo.com) for the forecast, once an hour. There is no account, no tracking and no other connection. The wallpaper is only looked at on your PC. Settings stay in the program's own folder, or on Linux in `~/.config/pixelweather` if that folder cannot be written to.
 
 ## Build it yourself
 
-Double-click `build.bat`. It uses the C# compiler that is already part of Windows.
+**Windows:** double-click `build.bat`. It uses the C# compiler that is already part of Windows.
+
+**Linux:** `linux/build.sh`, with gcc and the .NET 10 SDK unpacked in `~/pixelweather-build/sdk`. The result needs no .NET.
 
 `tests/README.md` tells how the picture is checked, cell by cell, against the original (without a wallpaper's colours).
 

@@ -19,7 +19,7 @@ namespace PixelWeather
             string got = Facts.Line(s, hour, new double[] { 7.2, 17.47, 31.2, 41.47 }, temp, feels, false, c24, sunset);
             if (got != want) { bad++; Console.WriteLine("got " + got + ", wanted " + want); }
         }
-        static int Main()
+        public static int Main()
         {
         Moon("2024-04-08T18:21:00Z", 0); Moon("2024-09-18T02:34:00Z", 180); Moon("2025-03-14T06:55:00Z", 180); Moon("2025-03-29T10:58:00Z", 0); Moon("2000-01-06T18:14:00Z", 0);
         string c = "................................................";

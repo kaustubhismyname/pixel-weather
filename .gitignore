@@ -6,3 +6,4 @@ tests/out/
 mobile/.sdk/
 mobile/android/build/
 mobile/android/signing/
+__pycache__/

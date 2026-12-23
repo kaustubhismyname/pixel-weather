@@ -9,7 +9,7 @@ namespace PixelWeather
     static class Golden
     {
         static double D(string s) { return double.Parse(s, CultureInfo.InvariantCulture); }
-        static int Main()
+        public static int Main()
         {
             string dir = "tests/out/";
             string[] days = File.ReadAllLines(dir + "days.txt");

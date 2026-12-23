@@ -6,6 +6,8 @@ It also shows the date, the day's high and low, the real phase of the moon, and 
 
 Its colours follow your wallpaper, which can be turned off.
 
-Download `PixelWeather.zip`, unzip it, and double-click `PixelWeather.exe`. Windows may warn that the program is not signed: choose *More info*, then *Run anyway*.
+**Windows:** download `PixelWeather.zip`, unzip it, and double-click `PixelWeather.exe`. Windows may warn that the program is not signed: choose *More info*, then *Run anyway*.
+
+**Linux:** download `PixelWeather-linux.tar.gz`, unpack it, and start `PixelWeather`. It needs a 64-bit Intel or AMD PC with a system from 2022 or later.
 
 The picture is chatcn's Pixel weather (https://chatcn.dev). This is an unofficial port.

@@ -1,10 +1,6 @@
 // Puts the cells on the screen: any size, every cell as large as its neighbours, with the card's
 // round corners, its dithered shadow and the words at the screen's own resolution.
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
-using System.Drawing.Text;
-using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace PixelWeather
@@ -37,7 +33,8 @@ namespace PixelWeather
         const int SHADOW_ALPHA = 70;
 
         public int CardW, CardH, Margin, Width, Height;
-        IntPtr dc, bitmap, before;
+        /// <summary>The pixels, kept where the screen can take them from.</summary>
+        public Surface Picture;
         int* bits;
 
         readonly int[] cells = new int[CW * CH];
@@ -54,28 +51,8 @@ namespace PixelWeather
         Words words;
         readonly Label[] labels = new Label[12];
         int[] ink = new int[4]; int skyInk;
-        static readonly PrivateFontCollection fonts = LoadFont();
-        static IntPtr fontData;
-
-        static PrivateFontCollection LoadFont()
-        {
-            PrivateFontCollection c = new PrivateFontCollection();
-            using (System.IO.Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("font.ttf"))
-            {
-                if (s == null) return c;
-                byte[] b = new byte[s.Length];
-                s.Read(b, 0, b.Length);
-                // GDI+ reads from this memory for as long as the font lives.
-                fontData = Marshal.AllocCoTaskMem(b.Length);
-                Marshal.Copy(b, 0, fontData, b.Length);
-                c.AddMemoryFont(fontData, b.Length);
-            }
-            return c;
-        }
-
         public static int HeightFor(int cardW) { return M.Round(cardW * (double)CH / CW); }
         public static int MarginFor(int cardW) { return (int)Math.Ceiling(REACH * (double)cardW / CW); }
-        public IntPtr DC { get { return dc; } }
         public int* Bits { get { return bits; } }
 
         public void Resize(int cardW)
@@ -87,14 +64,8 @@ namespace PixelWeather
             Margin = MarginFor(cardW);
             Width = CardW + 2 * Margin;
             Height = CardH + 2 * Margin;
-            Native.BITMAPINFO bi = new Native.BITMAPINFO();
-            bi.Size = 40; bi.Width = Width; bi.Height = -Height; bi.Planes = 1; bi.BitCount = 32;
-            IntPtr p;
-            dc = Native.CreateCompatibleDC(IntPtr.Zero);
-            bitmap = Native.CreateDIBSection(dc, ref bi, 0, out p, IntPtr.Zero, 0);
-            if (bitmap == IntPtr.Zero) throw new OutOfMemoryException("No picture of " + Width + " by " + Height);
-            before = Native.SelectObject(dc, bitmap);
-            bits = (int*)p;
+            Picture = new Surface(Width, Height);
+            bits = Picture.Bits;
             Table(Width, Margin, CardW / (double)CW, GW, out colCell, out colMix);
             Table(Height, Margin, CardH / (double)CH, GH, out rowCell, out rowMix);
             rowA = new int[Width]; rowB = new int[Width];
@@ -144,6 +115,15 @@ namespace PixelWeather
                     cornerCover[y * radius + x] = (byte)M.Round(cover * 255);
                     cornerLine[y * radius + x] = (byte)M.Round((cover - inner) * 0.3 * 255);
                 }
+        }
+
+        /// <summary>How many pixels at either end of a row are not wholly the card's.</summary>
+        public int Inset(int row)
+        {
+            int y = Math.Min(row, CardH - 1 - row), x = 0;
+            if (y >= radius) return 0;
+            while (x < radius && cornerCover[y * radius + x] < 255) x++;
+            return x;
         }
 
         static int Blend(int a, int b, int w)
@@ -420,37 +400,7 @@ namespace PixelWeather
             if (l != null && l.Text == text && l.Size == size && l.MaxWidth == max) return;
             l = new Label();
             l.Text = text; l.Size = size; l.MaxWidth = max; l.Ink = inkNo; l.Deep = deep;
-            // The embedded font has Latin letters only. Other scripts get the system's.
-            bool latin = fonts.Families.Length > 0;
-            foreach (char ch in text) if (ch > 0x24f && ch != 0x2026 && ch != 0x2019 && ch != 0x2191 && ch != 0x2193) latin = false;
-            using (Font f = latin ? new Font(fonts.Families[0], size, GraphicsUnit.Pixel) : new Font("Segoe UI", size, GraphicsUnit.Pixel))
-            using (StringFormat sf = new StringFormat(StringFormat.GenericTypographic))
-            using (Bitmap one = new Bitmap(1, 1, PixelFormat.Format32bppArgb))
-            using (Graphics g1 = Graphics.FromImage(one))
-            {
-                sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces;
-                sf.Trimming = StringTrimming.EllipsisCharacter;
-                g1.TextRenderingHint = TextRenderingHint.AntiAlias;
-                SizeF s = g1.MeasureString(text, f, new SizeF(100000, 1000), sf);
-                int w = Math.Min(max, (int)Math.Ceiling(s.Width) + 1), h = (int)Math.Ceiling(s.Height);
-                l.W = w + 2 * PAD; l.H = h + 2 * PAD;
-                using (Bitmap bm = new Bitmap(l.W, l.H, PixelFormat.Format32bppArgb))
-                {
-                    using (Graphics g = Graphics.FromImage(bm))
-                    {
-                        g.TextRenderingHint = TextRenderingHint.AntiAlias;
-                        g.DrawString(text, f, Brushes.White, new RectangleF(PAD, PAD, w, h + 2), sf);
-                    }
-                    l.Cover = new byte[l.W * l.H];
-                    BitmapData d = bm.LockBits(new Rectangle(0, 0, l.W, l.H), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-                    for (int y = 0; y < l.H; y++)
-                    {
-                        byte* p = (byte*)d.Scan0 + y * d.Stride;
-                        for (int x = 0; x < l.W; x++) l.Cover[y * l.W + x] = p[x * 4 + 3];
-                    }
-                    bm.UnlockBits(d);
-                }
-            }
+            l.Cover = Lettering.Cover(text, size, max, PAD, out l.W, out l.H);
             if (halo) l.Halo = MakeHalo(l.Cover, l.W, l.H, Math.Max(1, M.Round(size * (deep ? 0.13 : 0.09))), deep ? 9 : 4);
             labels[n] = l;
         }
@@ -481,14 +431,7 @@ namespace PixelWeather
             return o;
         }
 
-        void Free()
-        {
-            if (dc == IntPtr.Zero) return;
-            Native.SelectObject(dc, before);
-            Native.DeleteObject(bitmap);
-            Native.DeleteDC(dc);
-            dc = IntPtr.Zero;
-        }
+        void Free() { if (Picture != null) Picture.Free(); Picture = null; }
         public void Dispose() { Free(); }
     }
 }

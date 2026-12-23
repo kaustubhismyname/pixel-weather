@@ -15,3 +15,9 @@ The original source is not kept here, as it is chatcn's to share. To compare wit
 - `MakeIcon.cs` draws the icon.
 
 `tests/build.ps1` builds them all.
+
+## Linux
+
+`linux/build.sh tests` builds `bin/linux/Tests`, which draws the same frames and checks the same facts. It also compares text and whole cards with what Windows drew: run `bin/Letters.exe` and `bin/Cards.exe` on Windows first.
+
+`linux/tests/run.sh behave 87` and `linux/tests/run.sh desktop 88` drive the widget with a simulated mouse and keyboard, each on a virtual desktop of its own. They need Xvfb, openbox and xdotool. `walls.sh` tries the wallpaper settings of several desktops.

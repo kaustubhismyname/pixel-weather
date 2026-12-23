@@ -3,12 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Microsoft.Win32;
 
 namespace PixelWeather
 {
     /// <summary>Plain text beside the program, so the folder can be moved or thrown away whole.</summary>
-    sealed class Settings
+    sealed partial class Settings
     {
         public string City = "";
         public double Lat, Lon;
@@ -16,40 +15,15 @@ namespace PixelWeather
         public int X = int.MinValue, Y, Size = 414;
         public readonly string Folder;
 
-        const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run", NAME = "PixelWeather";
         string FilePath { get { return Path.Combine(Folder, "PixelWeather.ini"); } }
         public string CachePath { get { return Path.Combine(Folder, "forecast.json"); } }
 
         public Settings(string folder)
         {
             Folder = folder ?? Pick();
-            try
-            {
-                RegionInfo r = RegionInfo.CurrentRegion;
-                Fahrenheit = r.TwoLetterISORegionName == "US";
-                Clock24 = CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains("H");
-            }
-            catch (ArgumentException) { }
+            Defaults();
             Load();
         }
-        /// <summary>Beside the program when that can be written to, else the user's own data folder.</summary>
-        static string Pick()
-        {
-            string here = AppDomain.CurrentDomain.BaseDirectory;
-            try
-            {
-                string probe = Path.Combine(here, "write.tmp");
-                File.WriteAllText(probe, "");
-                File.Delete(probe);
-                return here;
-            }
-            catch (UnauthorizedAccessException) { }
-            catch (IOException) { }
-            string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), NAME);
-            Directory.CreateDirectory(own);
-            return own;
-        }
-
         void Load()
         {
             if (!File.Exists(FilePath)) return;
@@ -91,28 +65,6 @@ namespace PixelWeather
             try { File.WriteAllText(FilePath, s.ToString(), new UTF8Encoding(false)); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-        }
-
-        static string Command { get { return "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\""; } }
-        public static bool StartsWithWindows
-        {
-            get { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) return k != null && k.GetValue(NAME) != null; }
-            set
-            {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RUN))
-                    if (value) k.SetValue(NAME, Command);
-                    else k.DeleteValue(NAME, false);
-            }
-        }
-        /// <summary>The folder was moved since: point Windows at the new place.</summary>
-        public static void RepairStart()
-        {
-            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN))
-            {
-                object v = k == null ? null : k.GetValue(NAME);
-                if (v == null || (string)v == Command) return;
-            }
-            StartsWithWindows = true;
         }
     }
 }
