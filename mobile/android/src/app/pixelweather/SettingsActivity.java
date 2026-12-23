@@ -102,7 +102,7 @@ public final class SettingsActivity extends Activity {
         TextView by = new TextView(this);
         by.setTextSize(12);
         by.setPadding(dp(4), dp(16), dp(4), 0);
-        by.setText("Hold the widget to resize it. In the large size, tap the bars to see another hour, and the sky to come back. The picture rests while Battery Saver is on.\n\nThe picture is chatcn\u2019s \u201cPixel weather\u201d (chatcn.dev). This is an unofficial port, not made or endorsed by chatcn. Weather by Open-Meteo.com (CC BY 4.0). Type: Hedvig Letters Sans (SIL Open Font License).");
+        by.setText("Hold the widget to resize it. In the large size, tap the bars to see another hour, and the sky to come back. The picture rests while Battery Saver is on.\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev). Weather by Open-Meteo.com (CC BY 4.0). Type: Hedvig Letters Sans (SIL Open Font License).");
         all.addView(by);
         ScrollView s = new ScrollView(this);
         s.addView(all);

@@ -1,5 +1,5 @@
 // The big rolling numerals and the strip of hours, drawn on the scene's own cells.
-// Ported from chatcn's "Pixel weather", see NOTICE.md. The clock numerals are an addition.
+// Ported, see NOTICE.md for the original. The clock numerals are an addition.
 using System;
 using System.Collections.Generic;
 

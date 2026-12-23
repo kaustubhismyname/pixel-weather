@@ -1,4 +1,4 @@
-// Made from src/Scene.cs by mobile/android/tests/port.py. A port of chatcn's "Pixel weather", see NOTICE.md.
+// Made from src/Scene.cs by mobile/android/tests/port.py. A port, see NOTICE.md for the original.
 package app.pixelweather;
 
 import java.util.ArrayList;
@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 // The landscape: a lake, a mountain, a cottage and the sky, printed in four inks through an ordered
-// 8 by 8 screen. This is a C# port of chatcn's "Pixel weather" (https://chatcn.dev), see NOTICE.md.
+// 8 by 8 screen. This is a C# port, see NOTICE.md for the original.
 // Everything is a pure function of the forecast, the hour and a stepped clock.
 
 enum Sky { Clear, PartlyCloudy, Cloudy, Rain, Storm, Snow, Wind, Fog }

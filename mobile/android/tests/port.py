@@ -26,7 +26,7 @@ def swap(s, pairs):
         if a not in s: sys.exit('not found: ' + a[:90])
         s = s.replace(a, b)
     return s
-HEAD = '// Made from src/%s by mobile/android/tests/port.py. A port of chatcn\'s "Pixel weather", see NOTICE.md.\npackage app.pixelweather;\n\nimport java.util.ArrayList;\nimport java.util.Arrays;\nimport java.util.List;\n\n'
+HEAD = '// Made from src/%s by mobile/android/tests/port.py. A port, see NOTICE.md for the original.\npackage app.pixelweather;\n\nimport java.util.ArrayList;\nimport java.util.Arrays;\nimport java.util.List;\n\n'
 
 s = common(open('src/Scene.cs', encoding='utf8').read())
 s = swap(s, [

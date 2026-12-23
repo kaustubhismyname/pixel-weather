@@ -1,10 +1,10 @@
-// Draws frames with chatcn's original TypeScript, for tests/Golden.cs to compare the C# port with.
+// Draws frames with the original TypeScript, for tests/Golden.cs to compare the C# port with.
 // Needs reference/ (see tests/README.md). Run: node --experimental-strip-types tests/make-golden.mjs
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
 mkdirSync("tests/out", { recursive: true })
 const tsx = readFileSync("reference/pixel-weather.tsx", "utf8")
 const cut = (a, b) => tsx.slice(tsx.indexOf(a), tsx.indexOf(b))
-writeFileSync("tests/out/overlay.ts", `import * as L from "../../reference/chatcn-pixel-weather.ts"
+writeFileSync("tests/out/overlay.ts", `import * as L from "../../reference/scene.ts"
 const { CH, CW, DEGREE, DEGREE_W, DIGIT_H, DIGIT_W, DIGITS, K, nightAt, SH, screen } = L
 type PixelWeatherDay = L.PixelWeatherDay
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -14,7 +14,7 @@ ${cut("function drawTemperature(", "/** The hours as bars")}
 ${cut("function drawStrip(", "/** Turns a length")}
 export { drawTemperature, drawStrip }
 `)
-const L = await import("../reference/chatcn-pixel-weather.ts")
+const L = await import("../reference/scene.ts")
 const O = await import("./out/overlay.ts")
 const KINDS = ["clear", "partly-cloudy", "cloudy", "rain", "storm", "snow", "wind", "fog"]
 const wave = (lo, hi) => Array.from({ length: 25 }, (_, i) => Math.round((lo + (hi - lo) * (0.5 - 0.5 * Math.cos(((i - 4) / 24) * 2 * Math.PI))) * 10) / 10)

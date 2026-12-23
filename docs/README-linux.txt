@@ -22,5 +22,4 @@ REMOVE
 Right-click, turn off "Start when I log in", choose Exit, delete the folder.
 
 It only connects to Open-Meteo.com, for the city search and the forecast.
-The picture is chatcn's "Pixel weather" (chatcn.dev). This is an unofficial
-port, not made or endorsed by chatcn. See NOTICE.txt.
+Credits: see NOTICE.txt.

@@ -1,5 +1,5 @@
 // The landscape: a lake, a mountain, a cottage and the sky, printed in four inks through an ordered
-// 8 by 8 screen. This is a C# port of chatcn's "Pixel weather" (https://chatcn.dev), see NOTICE.md.
+// 8 by 8 screen. This is a C# port, see NOTICE.md for the original.
 // Everything is a pure function of the forecast, the hour and a stepped clock.
 using System;
 using System.Collections.Generic;

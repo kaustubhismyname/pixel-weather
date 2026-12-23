@@ -1,10 +1,18 @@
-# Pixel Weather for Windows and Linux
+# Pixel Weather
 
-A small pixel world on your desktop that shows the time and the weather where you are. The sun, the light, the clouds, the rain and every colour follow the real hour and the real forecast.
+A small pixel world for your desktop and phone that shows the time and the weather where you are. The sun, the light, the clouds, the rain and every colour follow the real hour and the real forecast.
 
 ![Four hours of weather](docs/screenshot.png)
 
-One file: about 200 KB on Windows, 2.2 MB on Linux. No browser inside, nothing to install.
+## Download
+
+| | File | Needs |
+|---|---|---|
+| **Windows** | [PixelWeather.zip](https://github.com/rishabh1057d/pixel-weather/releases/latest/download/PixelWeather.zip) | Windows 10 or 11 |
+| **Linux** | [PixelWeather-linux.tar.gz](https://github.com/rishabh1057d/pixel-weather/releases/latest/download/PixelWeather-linux.tar.gz) | 64-bit Intel or AMD, a system from 2022 or later |
+| **Android** | [PixelWeather.apk](https://github.com/rishabh1057d/pixel-weather/releases/latest/download/PixelWeather.apk) | Android 8 or newer |
+
+On a PC it is one file: about 200 KB on Windows, 2.2 MB on Linux. No browser inside, nothing to install.
 
 ## Start on Windows
 
@@ -33,7 +41,17 @@ It is the same widget, drawn by the same code. What differs:
 
 So far it has been run on Ubuntu 24.04 in WSL only, on a test desktop, not on a PC with Linux installed.
 
-## Use
+## Start on Android
+
+1. Open `PixelWeather.apk` on the phone and allow the install.
+2. Open the app, choose a city, and tap *Add to home screen*.
+3. Hold the widget to resize it. Made about square, it also shows the hours of the day.
+
+More about it in [mobile/android](mobile/android/README.md).
+
+<img src="docs/screenshot-android.png" width="320" alt="The widget on an Android phone">
+
+## Use on a PC
 
 - **Move it:** drag the picture.
 - **Resize it:** drag an edge or a corner. It leans towards 276, 552 and 828 px, which are the sharpest.
@@ -71,4 +89,4 @@ It sends the name you search for, and your city's position rounded to about a ki
 
 ## Credits
 
-See [NOTICE.md](NOTICE.md). The picture is chatcn's [Pixel weather](https://chatcn.dev/docs/components/pixel-weather). This is an unofficial port, not made or endorsed by chatcn.
+Made by [rishabh1057d](https://github.com/rishabh1057d). For the scene, font, weather data and licences, see [NOTICE.md](NOTICE.md).

@@ -1,4 +1,4 @@
-// Made from src/Overlay.cs by mobile/android/tests/port.py. A port of chatcn's "Pixel weather", see NOTICE.md.
+// Made from src/Overlay.cs by mobile/android/tests/port.py. A port, see NOTICE.md for the original.
 package app.pixelweather;
 
 import java.util.ArrayList;
@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 // The big rolling numerals and the strip of hours, drawn on the scene's own cells.
-// Ported from chatcn's "Pixel weather", see NOTICE.md. The clock numerals are an addition.
+// Ported, see NOTICE.md for the original. The clock numerals are an addition.
 
 final class Overlay
 {

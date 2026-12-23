@@ -1,9 +1,6 @@
 # Tests
 
-The original source is not kept here, as it is chatcn's to share. To compare with it, save the `content` of
-
-- https://chatcn.dev/r/base/chatcn-pixel-weather.json as `reference/chatcn-pixel-weather.ts`
-- https://chatcn.dev/r/pixel-weather.json as `reference/pixel-weather.tsx`
+The original source of the scene is not kept here. To compare with it, save the component linked in `NOTICE.md` as `reference/scene.ts` (the scene) and `reference/pixel-weather.tsx` (the component).
 
 - `make-golden.mjs` draws 952 frames with the original (`node --experimental-strip-types tests/make-golden.mjs`).
 - `Walls.cs` draws the card in the colours of any wallpapers given to it, to look at.
