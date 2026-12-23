@@ -1,6 +1,6 @@
 # Reads a screen recording of the widget: how often the lake changes, and three moments side by side.
 import cv2, sys, numpy as np
-v = cv2.VideoCapture(sys.argv[1]); x0, y0, x1, y1 = 40, 1305, 1040, 2011
+v = cv2.VideoCapture(sys.argv[1]); x0, y0, x1, y1 = 40, int(sys.argv[3]) if len(sys.argv) > 3 else 1305, 1040, 0; y1 = y0 + 706
 f = []; t = []
 while True:
     ok, i = v.read()

@@ -16,6 +16,8 @@ final class Forecast {
     private long start;
     long offset;
     private double[] temps, rise, set;
+    /** How warm it feels, or null in a forecast kept from an earlier version. */
+    double[] feels;
     private int[] codes;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("widget", Context.MODE_PRIVATE); }
@@ -44,6 +46,8 @@ final class Forecast {
             f.temps[i] = before;
             f.codes[i] = k.optInt(i, i > 0 ? f.codes[i - 1] : 0);
         }
+        JSONArray q = hourly.optJSONArray("apparent_temperature");
+        if (q != null) { f.feels = new double[t.length()]; for (int i = 0; i < f.feels.length; i++) f.feels[i] = q.optDouble(i); }
         f.rise = new double[r.length()];
         f.set = new double[r.length()];
         for (int i = 0; i < r.length(); i++) { f.rise[i] = clock(r.optString(i)); f.set[i] = clock(s.optString(i)); }
@@ -57,6 +61,26 @@ final class Forecast {
         HourEntry[] e = new HourEntry[Math.min(25, temps.length - from)];
         for (int i = 0; i < e.length; i++) e[i] = Day.FromCode(fahrenheit ? temps[from + i] * 9 / 5 + 32 : temps[from + i], codes[from + i]);
         return new Day(e, rise[(int) n], set[(int) n], fahrenheit);
+    }
+
+    private static double as(double celsius, boolean fahrenheit) { return fahrenheit ? celsius * 9 / 5 + 32 : celsius; }
+    /** The day's highest and lowest temperature. */
+    int[] range(long local, boolean fahrenheit) {
+        int from = (int) (Math.floorDiv(local, DAY) - start) * 24;
+        double a = -999, b = 999;
+        for (int i = from; i < from + 24; i++) { a = Math.max(a, temps[i]); b = Math.min(b, temps[i]); }
+        return new int[] { M.Round(as(a, fahrenheit)), M.Round(as(b, fahrenheit)) };
+    }
+    /** The line of what is worth knowing. */
+    String fact(long local, boolean fahrenheit, boolean clock24, boolean sunset) {
+        double hour = (local - start * DAY) / (double) HOUR;
+        Sky[] sky = new Sky[codes.length];
+        for (int i = 0; i < sky.length; i++) sky[i] = Day.FromCode(0, codes[i]).Condition;
+        double[] sun = new double[rise.length * 2];
+        for (int i = 0; i < rise.length; i++) { sun[i * 2] = i * 24 + rise[i]; sun[i * 2 + 1] = i * 24 + set[i]; }
+        int i = Math.min(temps.length - 1, (int) hour), j = Math.min(temps.length - 1, i + 1);
+        double k = hour - i;
+        return Facts.line(sky, hour, sun, as(M.Lerp(temps[i], temps[j], k), fahrenheit), feels == null ? Double.NaN : as(M.Lerp(feels[i], feels[j], k), fahrenheit), fahrenheit, clock24, sunset);
     }
 
     private static String get(String address) throws IOException {
@@ -80,7 +104,7 @@ final class Forecast {
         String lat = p.getString("lat", null), lon = p.getString("lon", null);
         if (lat == null) return;
         String json = get("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
-            + "&hourly=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=3");
+            + "&hourly=temperature_2m,apparent_temperature,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=3");
         read(json);
         // The city may have been changed while this was on its way.
         if (lat.equals(p.getString("lat", null)) && lon.equals(p.getString("lon", null)))

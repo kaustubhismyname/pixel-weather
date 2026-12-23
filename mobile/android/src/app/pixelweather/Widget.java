@@ -19,7 +19,9 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.Display;
 import android.widget.RemoteViews;
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Locale;
 import java.util.TimeZone;
 
 /** The widget on the home screen. It draws itself when the minute turns, and never wakes a sleeping phone to do so. */
@@ -62,6 +64,8 @@ public final class Widget extends AppWidgetProvider {
             FetchJob.hourly(c);
             if (now - p.getLong("fetched", 0) > Forecast.HOUR * 3 / 2) FetchJob.now(c);
         }
+        // A forecast from an earlier version does not say how warm it feels.
+        if (anew && p.contains("forecast") && !p.getString("forecast", "").contains("apparent_temperature")) FetchJob.now(c);
         for (int id : ids)
             try { draw(c, id, anew); }
             catch (RuntimeException e) { Log.e("PixelWeather", "Could not draw", e); }
@@ -92,6 +96,7 @@ public final class Widget extends AppWidgetProvider {
         v.setContentDescription(android.R.id.background, says);
         boolean moves = p.getBoolean("moves", true) && !c.getSystemService(PowerManager.class).isPowerSaveMode() && ValueAnimator.areAnimatorsEnabled();
         String now = k.still.getWidth() + "x" + k.still.getHeight() + " " + moves + " " + p.getLong("fetched", 0) + " " + p.getString("lat", "") + p.getString("lon", "") + " " + p.getBoolean("fahrenheit", false) + " " + DateFormat.is24HourFormat(c);
+        now += " " + texts;
         long age = System.currentTimeMillis() - p.getLong(AT + id, 0);
         boolean same = now.equals(p.getString(FOR + id, null)) && age >= 0;
         // Several calls often come at once.
@@ -137,6 +142,8 @@ public final class Widget extends AppWidgetProvider {
         Log.d("PixelWeather", "all in " + (System.nanoTime() - from) / 1000000 + " ms, " + bytes / 1024 + " KB" + log);
     }
     private static boolean changing;
+    /** What is written over the parts that move. */
+    private static String texts = "";
     private static String says = "";
 
     static synchronized Bitmap picture(Context c, int w, int h) {
@@ -179,6 +186,16 @@ public final class Widget extends AppWidgetProvider {
         if (square) radius = 0;
         double wave = day.PaletteAt(hour).Wave;
         changing = wave > 0 && wave < 1;
-        return new Card(c, day, hour, hh, mm, clock24, temp, line, name, w, h, radius);
+        String high = null, low = null, fact = "";
+        if (!idle) {
+            int[] r = read.range(local, f);
+            high = r[0] + "\u00b0";
+            low = r[1] + "\u00b0";
+            fact = read.fact(local, f, clock24, line.startsWith("Sunset"));
+        }
+        String date = new SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(t.getTime());
+        texts = date + "|" + fact;
+        says += ", " + date + (idle ? "" : ", high " + high + ", low " + low + (fact.isEmpty() ? "" : ", " + fact));
+        return new Card(c, day, hour, hh, mm, clock24, temp, line, name, high, low, date, fact, Facts.moon(now), p.getString("lat", "").startsWith("-"), w, h, radius);
     }
 }

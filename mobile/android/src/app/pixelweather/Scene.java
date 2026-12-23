@@ -791,6 +791,18 @@ final class Scene
     public double Loop;
     private double keptLoop;
     private boolean keptQuiet;
+    /** Degrees the moon is past the sun: 180 is full. South of the equator it is lit from the other side. */
+    public double Moon = 180;
+    public boolean South;
+    boolean MoonLit(double x, double y)
+    {
+        if (Moon == 180) return true;
+        double edge = Math.cos(Moon * Math.PI / 180) * Math.sqrt(Math.max(0, 1 - y * y));
+        if (South) x = -x;
+        return Moon < 180 ? x > edge : x < -edge;
+    }
+    /** How bright its light is: a thin crescent leaves the lake nearly dark. */
+    double MoonShine() { return Moon == 180 ? 1 : 0.25 + 0.75 * (1 - Math.cos(Moon * Math.PI / 180)) / 2; }
     /** Leaves out what comes and goes in the sky: the birds, and the stars' twinkling. */
     public boolean Quiet;
     private Flake[] looped;
@@ -901,6 +913,13 @@ final class Scene
         Levels lv = day.LevelsAt(h);
         double sto = lv.Storm, rain = lv.Rain, snow = lv.Snow, wind = lv.Wind, fog = lv.Fog;
         Body sun = Snap(Light.SunAt(H)), moon = Snap(Light.MoonAt(H));
+        // On a phone the moon keeps clear of the big numbers, which would cut a full one to a crescent.
+        // It keeps clear of the weather on the left too. It stands between the two, or, when the numbers are four, over the hills on the left.
+        if (Loop > 0 && (moon.Y * K - 15 < 80 && moon.X * K + 20 > numbersLeft || moon.Y * K - 15 < 56 && moon.X * K - 15 < 96))
+        {
+            moon.X = numbersLeft > 120 ? (numbersLeft - 24) / K : 20;
+            moon.Y = numbersLeft > 120 ? 19 : 37;
+        }
         double night = Light.NightAt(H);
         // A little mist lies on the lake through every night.
         double mist = Math.max(fog, 0.15 * (H > 8.4 ? M.Smooth(8.4, 24, H) : 1 - M.Smooth(4.6, 6.4, H)));
@@ -973,7 +992,7 @@ final class Scene
 
             boolean bySun = sun.Up && daylight > 0.3;
             DrawLake(top, horizon, t, wind, rain, night, flash, bySun ? sun.X : moon.X,
-                bySun ? daylight * skyOn * glitter : moon.Up ? night * 0.95 * (1 - sto) : 0);
+                bySun ? daylight * skyOn * glitter : moon.Up ? night * 0.95 * (1 - sto) * MoonShine() : 0);
 
             System.arraycopy(tone, 0, moved, 0, tone.length);
             keptDay = day; keptH = h; keptFlash = flash; keptT = t; keptLoop = Loop; keptQuiet = Quiet;
@@ -1094,14 +1113,16 @@ final class Scene
                         if (moon.Up)
                         {
                             double dx = ux - moon.X, dy = uy - moon.Y, d = M.Hypot(dx, dy);
-                            if (d < moonR)
+                            boolean dark = d < moonR && !MoonLit(dx / moonR, dy / moonR);
+                            if (dark) o = M.Lerp(o, top + 0.28, moonFace); // a little earthlight
+                            else if (d < moonR)
                             {
                                 boolean sea = M.Hypot(dx + 2.2, dy + 1.8) < 2.3 || M.Hypot(dx + 0.2, dy + 3) < 1.5
                                     || M.Hypot(dx - 2.6, dy - 1.6) < 1.7 || M.Hypot(dx - 1.6, dy + 3.6) < 1
                                     || M.Hypot(dx + 1.6, dy - 3.6) < 0.9 || M.Hypot(dx - 4.6, dy + 1.4) < 0.7;
                                 o = M.Lerp(o, sea ? 2.05 + (M.Fbm(dx + 20, dy + 20) - 0.5) * 0.7 : 3.2, moonFace);
                             }
-                            else o += Math.exp(-(d - moonR) / 8) * 0.95 * night;
+                            else o += Math.exp(-(d - moonR) / 8) * 0.95 * night * MoonShine();
                         }
                     }
                 }

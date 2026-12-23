@@ -109,7 +109,34 @@ s = swap(s, [
  ('Math.sin(t * 1.3 + p.Sway)', 'Math.sin((Loop > 0 ? y * 0.05 : t * 1.3) + p.Sway)'),
  ('boolean same = keptDay == day && keptH == h && keptFlash == flash;', 'boolean same = keptDay == day && keptH == h && keptFlash == flash && keptLoop == Loop && keptQuiet == Quiet;'),
  ('keptFlash = flash; keptT = t;', 'keptFlash = flash; keptT = t; keptLoop = Loop; keptQuiet = Quiet;'),
- ('    public double Loop;\n', '    public double Loop;\n    private double keptLoop;\n    private boolean keptQuiet;\n'),
+ # The moon as it stands. At 180, full, all of this is the original.
+ ('moon = Snap(Light.MoonAt(H));\n', '''moon = Snap(Light.MoonAt(H));
+        // On a phone the moon keeps clear of the big numbers, which would cut a full one to a crescent.
+        // It keeps clear of the weather on the left too. It stands between the two, or, when the numbers are four, over the hills on the left.
+        if (Loop > 0 && (moon.Y * K - 15 < 80 && moon.X * K + 20 > numbersLeft || moon.Y * K - 15 < 56 && moon.X * K - 15 < 96))
+        {
+            moon.X = numbersLeft > 120 ? (numbersLeft - 24) / K : 20;
+            moon.Y = numbersLeft > 120 ? 19 : 37;
+        }
+'''),
+ ('                            if (d < moonR)\n', '                            boolean dark = d < moonR && !MoonLit(dx / moonR, dy / moonR);\n                            if (dark) o = M.Lerp(o, top + 0.28, moonFace); // a little earthlight\n                            else if (d < moonR)\n'),
+ ('Math.exp(-(d - moonR) / 8) * 0.95 * night', 'Math.exp(-(d - moonR) / 8) * 0.95 * night * MoonShine()'),
+ ('moon.Up ? night * 0.95 * (1 - sto) : 0', 'moon.Up ? night * 0.95 * (1 - sto) * MoonShine() : 0'),
+ ('    public double Loop;\n', """    public double Loop;
+    /** Degrees the moon is past the sun: 180 is full. South of the equator it is lit from the other side. */
+    public double Moon = 180;
+    public boolean South;
+    boolean MoonLit(double x, double y)
+    {
+        if (Moon == 180) return true;
+        double edge = Math.cos(Moon * Math.PI / 180) * Math.sqrt(Math.max(0, 1 - y * y));
+        if (South) x = -x;
+        return Moon < 180 ? x > edge : x < -edge;
+    }
+    /** How bright its light is: a thin crescent leaves the lake nearly dark. */
+    double MoonShine() { return Moon == 180 ? 1 : 0.25 + 0.75 * (1 - Math.cos(Moon * Math.PI / 180)) / 2; }
+"""),
+ ('    private double keptT;\n' if False else '    public double Loop;\n', '    public double Loop;\n    private double keptLoop;\n    private boolean keptQuiet;\n'),
 ])
 open('mobile/android/src/app/pixelweather/Scene.java', 'w', encoding='utf8', newline='\n').write(HEAD % 'Scene.cs' + s.split('\n\n', 1)[1] if False else HEAD % 'Scene.cs' + s)
 

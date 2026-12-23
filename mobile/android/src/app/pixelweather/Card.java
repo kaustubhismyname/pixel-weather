@@ -14,6 +14,8 @@ final class Card {
     private static final int BANK = 14;
     /** Below the big numbers and their shadow. */
     private static final int UNDER = 78;
+    /** Below the date under them. */
+    private static final int DATED = 97;
     private static Scene scene;
     private static Typeface face;
 
@@ -29,7 +31,7 @@ final class Card {
     private final double hour;
     private final int bigHour, bigMinute, w, h, rows, up;
     private final boolean clock24;
-    private final String temp, line, city;
+    private final String temp, line, city, high, low, date, fact;
     private final float radius;
     private final Palette p;
     private final int[] cells;
@@ -39,11 +41,14 @@ final class Card {
     final List<Part> parts = new ArrayList<>();
 
     /** A card of `w` pixels across; its height follows `h`, within what the picture allows. A radius of 0 leaves the corners to the layout. */
-    Card(Context c, Day day, double hour, int bigHour, int bigMinute, boolean clock24, String temp, String line, String city, int w, int h, float radius) {
+    Card(Context c, Day day, double hour, int bigHour, int bigMinute, boolean clock24, String temp, String line, String city, String high, String low, String date, String fact, double moon, boolean south, int w, int h, float radius) {
         this.c = c; this.day = day; this.hour = hour; this.bigHour = bigHour; this.bigMinute = bigMinute; this.clock24 = clock24;
         this.temp = temp; this.line = line; this.city = city; this.w = w; this.radius = radius;
+        this.high = high; this.low = low; this.date = date; this.fact = fact;
         if (scene == null) scene = new Scene();
         if (face == null) face = Typeface.createFromAsset(c.getAssets(), "font.ttf");
+        scene.Moon = moon;
+        scene.South = south;
         rows = M.Clamp(M.Round(h * (double) CW / w), SHORT, TALL);
         this.h = M.Round(w * (double) rows / CW);
         up = Math.max(0, Scene.SH - rows) + BANK;
@@ -82,7 +87,7 @@ final class Card {
             sky[q] = scene.Idx.clone();
             for (int y = 0; y < Math.min(rows, Scene.WATER - 40); y++)
                 for (int x = 0, i = y * CW; x < CW; x++, i++)
-                    if (sky[q][i] != calm[i] && !(y < UNDER && x >= digits) && !smoky(x, y)) {
+                    if (sky[q][i] != calm[i] && !(y < DATED && x >= digits) && !smoky(x, y)) {
                         inks[sky[q][i]]++; hit++;
                         x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
                     }
@@ -98,7 +103,7 @@ final class Card {
             a.x = l; a.y = t;
             for (int q = 0; q < n; q += step) {
                 for (int y = 0, i = 0; y < rows; y++) for (int x = 0; x < CW; x++, i++)
-                    cells[i] = y < y1 && y < Scene.WATER - 40 && sky[q][i] == most && calm[i] != most && !(y < UNDER && x >= digits) && !smoky(x, y) ? 0xffffffff : 0xff000000;
+                    cells[i] = y < y1 && y < Scene.WATER - 40 && sky[q][i] == most && calm[i] != most && !(y < DATED && x >= digits) && !smoky(x, y) ? 0xffffffff : 0xff000000;
                 int[] all = enlarge(cells, rows, w, h, l, t, r, b);
                 byte[] m = new byte[all.length];
                 for (int i = 0; i < m.length; i++) m[i] = (byte) all[i];
@@ -206,19 +211,56 @@ final class Card {
         float cell = w / (float) CW, left = 20 * cell, y = 16 * cell, wide = Overlay.TimeLeft(bigHour, clock24) * cell - left - 5 * cell;
         int ink = one(p.Mix[3]), sky = one(p.Mix[p.Tone[0] < 0.5 ? 0 : 1]), dark = one(p.Mix[0]);
         if (y0 < 60 * cell) {
-            if (temp != null) { words(g, temp, 27 * cell, left, y, wide, ink, sky); y += 27 * cell; }
+            if (temp != null) {
+                float t = left + words(g, temp, 27 * cell, left, y, wide, ink, sky) + 5 * cell;
+                if (high != null && t + 24 * cell < left + wide) {
+                    arrow(g, t, y + 0.6f * cell, cell, true, ink, sky);
+                    words(g, high, 10.5f * cell, t + 7.5f * cell, y, 30 * cell, ink, sky);
+                    arrow(g, t, y + 12.6f * cell, cell, false, ink, sky);
+                    words(g, low, 10.5f * cell, t + 7.5f * cell, y + 12 * cell, 30 * cell, ink, sky);
+                }
+                y += 27 * cell;
+            }
             words(g, line, 11.5f * cell, left, y, wide, ink, sky);
         }
-        if (y1 > h - 26 * cell) words(g, city, 12 * cell, left, h - 18.5f * cell, w - 2 * left, ink, dark);
+        // Under the numbers, up to their right edge.
+        if (y0 < DATED * cell && y1 > UNDER * cell) {
+            float of = 11.5f * cell;
+            words(g, date, of, w - 16 * cell - measure(date, of), 84 * cell, w, ink, sky);
+        }
+        if (y1 > h - 26 * cell) {
+            float of = 12 * cell, long_ = measure(fact, of), base = h - 18.5f * cell;
+            words(g, city, of, left, base, w - 2 * left - (long_ > 0 ? long_ + 8 * cell : 0), ink, dark);
+            if (long_ > 0) words(g, fact, of, w - 16 * cell - long_, base, w, ink, dark);
+        }
         return o;
     }
 
     private static int one(int[] c) { return 0xff000000 | c[0] << 16 | c[1] << 8 | c[2]; }
     private static int[] pack(int[][] c) { int[] o = new int[4]; for (int k = 0; k < 4; k++) o[k] = one(c[k]); return o; }
 
-    /** `top` is the top of the capitals. */
-    private static void words(Canvas g, String s, float size, float x, float top, float wide, int ink, int under) {
-        if (s == null || s.isEmpty()) return;
+    private static float measure(String s, float size) {
+        if (s == null || s.isEmpty()) return 0;
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        f.setTypeface(face);
+        f.setTextSize(size);
+        return f.measureText(s) + 0.5f;
+    }
+    /** A small arrow of square cells, like the picture. */
+    private static void arrow(Canvas g, float x, float y, float cell, boolean rises, int ink, int under) {
+        Paint f = new Paint();
+        for (int pass = 0; pass < 2; pass++) {
+            f.setColor(pass == 0 ? under : ink);
+            float o = pass == 0 ? 0.7f * cell : 0;
+            for (int r = 0; r < 6; r++) {
+                int q = rises ? r : 5 - r, half = q < 3 ? q : 0;
+                g.drawRect(x + (2 - half) * cell - o, y + r * cell - o, x + (3 + half) * cell + o, y + (r + 1) * cell + o, f);
+            }
+        }
+    }
+    /** `top` is the top of the capitals. Gives how wide it came out. */
+    private static float words(Canvas g, String s, float size, float x, float top, float wide, int ink, int under) {
+        if (s == null || s.isEmpty()) return 0;
         TextPaint f = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         f.setTypeface(face);
         f.setTextSize(size);
@@ -233,6 +275,7 @@ final class Card {
         f.clearShadowLayer();
         f.setColor(ink);
         g.drawText(s, x, base, f);
+        return f.measureText(s);
     }
 
     /** Every cell as large as its neighbours: each pixel takes from the cells it lies on, by how much. Gives the pixels between those edges. */
