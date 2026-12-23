@@ -1,0 +1,184 @@
+package app.pixelweather;
+
+import android.animation.ValueAnimator;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.*;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.AlarmClock;
+import android.text.format.DateFormat;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Display;
+import android.widget.RemoteViews;
+import java.util.Calendar;
+import java.util.TimeZone;
+
+/** The widget on the home screen. It draws itself when the minute turns, and never wakes a sleeping phone to do so. */
+public final class Widget extends AppWidgetProvider {
+    private static final String TICK = "app.pixelweather.TICK";
+    private static String readFrom;
+    private static Forecast read;
+    private static Day waiting;
+
+    @Override public void onReceive(Context c, Intent i) {
+        String a = i.getAction();
+        if (AppWidgetManager.ACTION_APPWIDGET_DELETED.equals(a) || AppWidgetManager.ACTION_APPWIDGET_DISABLED.equals(a)) { super.onReceive(c, i); return; }
+        PendingResult r = goAsync();
+        Context app = c.getApplicationContext();
+        new Thread(() -> {
+            try { drawAll(app, !TICK.equals(a)); } finally { r.finish(); }
+        }).start();
+    }
+    @Override public void onDisabled(Context c) {
+        c.getSystemService(AlarmManager.class).cancel(tick(c));
+        FetchJob.stop(c);
+    }
+
+    private static PendingIntent tick(Context c) {
+        return PendingIntent.getBroadcast(c, 0, new Intent(c, Widget.class).setAction(TICK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+    static int[] ids(Context c) { return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, Widget.class)); }
+
+    /** `anew` draws the moving parts too, even if those on the home screen would still do. */
+    static synchronized void drawAll(Context c, boolean anew) {
+        int[] ids = ids(c);
+        if (ids.length == 0) return;
+        // First the next minute, so that a fault in this one does not stop the clock.
+        AlarmManager m = c.getSystemService(AlarmManager.class);
+        long now = System.currentTimeMillis(), next = (now / 60000 + 1) * 60000;
+        if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExact(AlarmManager.RTC, next, tick(c));
+        else m.setWindow(AlarmManager.RTC, next, 1000, tick(c));
+        SharedPreferences p = Forecast.prefs(c);
+        if (p.contains("lat")) {
+            FetchJob.hourly(c);
+            if (now - p.getLong("fetched", 0) > Forecast.HOUR * 3 / 2) FetchJob.now(c);
+        }
+        for (int id : ids)
+            try { draw(c, id, anew); }
+            catch (RuntimeException e) { Log.e("PixelWeather", "Could not draw", e); }
+    }
+
+    /** What the moving parts were last drawn for, and when. */
+    private static final String FOR = "moving-", AT = "moving-at-";
+
+    private static void draw(Context c, int id, boolean anew) {
+        long from = System.nanoTime();
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        Bundle o = m.getAppWidgetOptions(id);
+        DisplayMetrics d = c.getResources().getDisplayMetrics();
+        boolean wide = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        // Upright, a widget is as narrow and as tall as it gets.
+        int w = o.getInt(wide ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o.getInt(wide ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        if (w <= 0) w = 330;
+        if (h <= 0) h = 230;
+        // From Android 12 on the layout trims the picture; 16 is the margin that some home screens leave out of the size.
+        boolean trim = Build.VERSION.SDK_INT >= 31;
+        if (trim) { w += 16; h += 16; }
+        SharedPreferences p = Forecast.prefs(c);
+        Card k = card(c, Math.round(w * d.density), Math.round(h * d.density), trim);
+        k.drawStill();
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+        v.setImageViewBitmap(R.id.still, k.still);
+        v.setContentDescription(android.R.id.background, says);
+        boolean moves = p.getBoolean("moves", true) && !c.getSystemService(PowerManager.class).isPowerSaveMode() && ValueAnimator.areAnimatorsEnabled();
+        String now = k.still.getWidth() + "x" + k.still.getHeight() + " " + moves + " " + p.getLong("fetched", 0) + " " + p.getString("lat", "") + p.getString("lon", "") + " " + p.getBoolean("fahrenheit", false) + " " + DateFormat.is24HourFormat(c);
+        long age = System.currentTimeMillis() - p.getLong(AT + id, 0);
+        boolean same = now.equals(p.getString(FOR + id, null)) && age >= 0;
+        // Several calls often come at once.
+        if (same && anew && age < 2000) return;
+        // The land and the lake barely change in a few minutes, so then only the clock is drawn again.
+        if (same && !anew && (!moves || !k.wet && age < (changing ? 180000 : 600000))) {
+            m.partiallyUpdateAppWidget(id, v);
+            Log.d("PixelWeather", "clock in " + (System.nanoTime() - from) / 1000000 + " ms");
+            return;
+        }
+        DisplayMetrics real = new DisplayMetrics();
+        c.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(real);
+        // Android refuses a widget with more than six bytes for every pixel of the screen.
+        int room = (int) (real.widthPixels * (long) real.heightPixels * 6 * 9 / 10) - k.still.getByteCount();
+        if (moves) k.drawParts(room);
+        if (trim) {
+            v.setViewLayoutWidth(R.id.card, k.still.getWidth(), TypedValue.COMPLEX_UNIT_PX);
+            v.setViewLayoutHeight(R.id.card, k.still.getHeight(), TypedValue.COMPLEX_UNIT_PX);
+        }
+        int bytes = k.still.getByteCount();
+        StringBuilder log = new StringBuilder();
+        int[] places = { R.id.part0, R.id.part1, R.id.part2 };
+        for (int i = 0; i < places.length; i++) {
+            v.removeAllViews(places[i]);
+            if (i >= k.parts.size()) continue;
+            Card.Part a = k.parts.get(i);
+            v.setViewPadding(places[i], a.x, a.y, 0, 0);
+            v.setInt(places[i], "setFlipInterval", a.millis);
+            for (Bitmap b : a.frames) {
+                RemoteViews f = new RemoteViews(c.getPackageName(), R.layout.frame);
+                f.setImageViewBitmap(R.id.frame, b);
+                if (a.mask) f.setInt(R.id.frame, "setColorFilter", a.tint);
+                v.addView(places[i], f);
+                bytes += b.getByteCount();
+            }
+            log.append(", ").append(a.frames.size()).append(" x ").append(a.millis).append(" ms ").append(a.frames.get(0).getWidth()).append("x").append(a.frames.get(0).getHeight());
+        }
+        boolean set = p.contains("lat");
+        Intent tap = set ? new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) : new Intent(c, SettingsActivity.class);
+        v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, set ? 1 : 2, tap, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        m.updateAppWidget(id, v);
+        p.edit().putString(FOR + id, now).putLong(AT + id, System.currentTimeMillis()).apply();
+        Log.d("PixelWeather", "all in " + (System.nanoTime() - from) / 1000000 + " ms, " + bytes / 1024 + " KB" + log);
+    }
+    private static boolean changing;
+    private static String says = "";
+
+    static synchronized Bitmap picture(Context c, int w, int h) {
+        Card k = card(c, w, h, false);
+        k.drawStill();
+        return k.still;
+    }
+    /** The card as it is now, at a size in pixels. */
+    private static Card card(Context c, int w, int h, boolean square) {
+        SharedPreferences p = Forecast.prefs(c);
+        long now = System.currentTimeMillis();
+        String json = p.getString("forecast", null);
+        if (json == null) read = null;
+        else if (!json.equals(readFrom))
+            try { read = Forecast.read(json); }
+            catch (Exception e) { read = null; Log.w("PixelWeather", "A bad forecast was kept: " + e); }
+        readFrom = json;
+        long local = now + (read != null ? read.offset : TimeZone.getDefault().getOffset(now));
+        boolean f = p.getBoolean("fahrenheit", false), clock24 = DateFormat.is24HourFormat(c);
+        double hour = Math.floorMod(local, Forecast.DAY) / 60000 / 60.0;
+        Day day = read == null ? null : read.dayOf(local, f);
+        boolean idle = day == null;
+        if (idle) {
+            if (waiting == null) {
+                HourEntry[] e = new HourEntry[24];
+                for (int i = 0; i < 24; i++) e[i] = new HourEntry(0, Sky.Fog, 0.9);
+                waiting = new Day(e, Double.NaN, Double.NaN, false);
+            }
+            day = waiting;
+        }
+        String city = p.getString("city", null), temp = idle ? null : M.Round(day.Temp(hour)) + "\u00b0";
+        String line = idle ? (city == null ? "" : "No forecast") : day.ConditionLabel(hour, clock24).replace(" am", "").replace(" pm", "");
+        // The numbers are the phone's own time, wherever the city is.
+        Calendar t = Calendar.getInstance();
+        int hh = t.get(Calendar.HOUR_OF_DAY), mm = t.get(Calendar.MINUTE);
+        String name = city == null ? "Tap to choose your city" : city;
+        says = DateFormat.getTimeFormat(c).format(t.getTime()) + ", " + (temp == null ? "" : temp + ", " + line + ", ") + name;
+        float radius = 24 * c.getResources().getDisplayMetrics().density;
+        if (Build.VERSION.SDK_INT >= 31) radius = c.getResources().getDimension(android.R.dimen.system_app_widget_background_radius);
+        if (square) radius = 0;
+        double wave = day.PaletteAt(hour).Wave;
+        changing = wave > 0 && wave < 1;
+        return new Card(c, day, hour, hh, mm, clock24, temp, line, name, w, h, radius);
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A still picture, and over it the parts that move. A flipper rests by itself while it is out of sight or the screen is off. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
+    android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center">
+    <ImageView android:id="@+id/still" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="matrix"/>
+    <ViewFlipper android:id="@+id/part0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:importantForAccessibility="noHideDescendants"/>
+    <ViewFlipper android:id="@+id/part1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:importantForAccessibility="noHideDescendants"/>
+    <ViewFlipper android:id="@+id/part2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:importantForAccessibility="noHideDescendants"/>
+</FrameLayout>

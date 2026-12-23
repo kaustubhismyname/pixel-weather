@@ -3,3 +3,6 @@ dist/
 reference/
 tests/out/
 *.log
+mobile/.sdk/
+mobile/android/build/
+mobile/android/signing/

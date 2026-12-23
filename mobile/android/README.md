@@ -1,0 +1,20 @@
+# Pixel Weather for Android
+
+A home screen widget: the time, the weather and the city over the moving picture. Android 8 or newer.
+
+- **Install:** open `PixelWeather.apk` on the phone and allow the install. Open the app, choose a city, tap "Add to home screen".
+- **Resize:** hold the widget and drag its edges. The pencil there changes the city.
+- **Tap:** opens the phone's alarms.
+- **Movement:** can be switched off in the app. It rests while the widget is out of sight and while Battery Saver is on.
+
+## How it moves
+
+Android widgets cannot draw by themselves; they show pictures that an app hands over, up to about 15 MB on a 1080 by 2400 screen. So the app draws one loop of 2.4 seconds (1.2 in rain and snow) and the home screen plays it. Only what moves is in the loop. In a normal minute only the clock is drawn again; the loop is redrawn every 3 to 10 minutes, and every minute in rain and snow.
+
+Measured on a moto g73 5G (Android 14): the lake moves 10 times a second, rain and snow about 9. While the home screen is in view, playing takes 140 to 260 ms of one processor core a second (the phone has eight), against 8 ms with the movement off, and nothing measurable behind another app. There is no lightning.
+
+## Building
+
+`build.ps1` needs a JDK 17 and Google's command-line tools in `mobile/.sdk` (build-tools 34.0.0, platform android-34). `signing/` is made on the first build and is not in git. Keep a copy of it: without it, an update cannot be installed over an earlier version.
+
+`tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, and the scripts try the app on a phone over USB.
