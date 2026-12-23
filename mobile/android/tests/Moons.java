@@ -21,7 +21,7 @@ final class Moons {
         o = new BufferedImage(5 * 280, 2 * 200, 1);
         for (int k = 0; k < at.length; k++) {
             Day d = new Day(e, 7.2, 17.5, false); Scene s = new Scene(); Palette p = d.PaletteAt(at[k]);
-            s.Loop = 2.4; s.Render(d, p, at[k], 0, 0, 0, false, Clock.left((int) at[k], false)); Clock.draw(s.Idx, (int) at[k], 30, false);
+            s.Loop = 2.4; s.MoonX = 59; s.Render(d, p, at[k], 0, 0, 0, false, Clock.left((int) at[k], false)); Clock.draw(s.Idx, (int) at[k], 30, false);
             for (int y = 0; y < 196; y++) for (int x = 0; x < Scene.CW; x++) {
                 int[] c = p.Mix[s.Idx[y * Scene.CW + x]];
                 o.setRGB(k % 5 * 280 + x, k / 5 * 200 + y, c[0] << 16 | c[1] << 8 | c[2]);

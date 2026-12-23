@@ -65,6 +65,13 @@ public final class SettingsActivity extends Activity {
         f.setChecked(p.getBoolean("fahrenheit", false));
         f.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("fahrenheit", on).apply(); redraw(); });
         all.addView(f, -1, -2);
+        Switch clock = new Switch(this);
+        clock.setText("24-hour clock");
+        clock.setTextSize(16);
+        clock.setPadding(dp(4), dp(12), dp(4), dp(12));
+        clock.setChecked(Widget.clock24(this));
+        clock.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("clock24", on).apply(); redraw(); });
+        all.addView(clock, -1, -2);
         Switch moves = new Switch(this);
         moves.setText("Moving picture");
         moves.setTextSize(16);
@@ -88,7 +95,7 @@ public final class SettingsActivity extends Activity {
         TextView by = new TextView(this);
         by.setTextSize(12);
         by.setPadding(dp(4), dp(16), dp(4), 0);
-        by.setText("The time format follows your phone. Hold the widget to resize it. The picture rests while Battery Saver is on.\n\nThe picture is chatcn\u2019s \u201cPixel weather\u201d (chatcn.dev). This is an unofficial port, not made or endorsed by chatcn. Weather by Open-Meteo.com (CC BY 4.0). Type: Hedvig Letters Sans (SIL Open Font License).");
+        by.setText("Hold the widget to resize it. The picture rests while Battery Saver is on.\n\nThe picture is chatcn\u2019s \u201cPixel weather\u201d (chatcn.dev). This is an unofficial port, not made or endorsed by chatcn. Weather by Open-Meteo.com (CC BY 4.0). Type: Hedvig Letters Sans (SIL Open Font License).");
         all.addView(by);
         ScrollView s = new ScrollView(this);
         s.addView(all);

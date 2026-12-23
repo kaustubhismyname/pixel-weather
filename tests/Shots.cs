@@ -19,12 +19,15 @@ namespace PixelWeather
         {
             Palette P = d.PaletteAt(h);
             int hh = (int)h, mm = (int)((h - hh) * 60);
-            s.Render(d, P, h, 5, 5, 0, false, time ? Overlay.TimeLeft(hh, false) : Overlay.TempLeft);
-            if (time) Overlay.Time(s.Idx, hh, mm, false); else Overlay.Temperature(s.Idx, M.Round(d.Temp(h)));
+            s.Moon = 125; s.MoonX = (time ? Clock.Left(12, false) - 24 : 128) / 2.0;
+            s.Render(d, P, h, 5, 5, 0, false, time ? Clock.Left(hh, false) : Overlay.TempLeft);
+            if (time) Clock.Draw(s.Idx, hh, mm, false); else Overlay.Temperature(s.Idx, M.Round(d.Temp(h)));
             Overlay.Strip(s.Idx, d, h, 0, 1e9, false);
             Words w = new Words();
             w.Name = name; w.Line = (time ? M.Round(d.Temp(h)) + "\u00b0 " : "") + d.ConditionLabel(h, false);
             w.Hour = time ? Day.HourLabel(h, false) : Day.TimeLabel(h, false); w.HourCell = Overlay.HourToCell(h); w.Axis = true; w.NameWidth = time ? 0.29 : 0.42;
+            double lo = 99, hi = -99; for (int i = 0; i < 24; i++) { lo = Math.Min(lo, d.Temp(i)); hi = Math.Max(hi, d.Temp(i)); }
+            w.Range = "\u2191" + M.Round(hi) + "\u00b0 \u2193" + M.Round(lo) + "\u00b0"; w.Date = "Thu 24 Dec"; w.Fact = name == "Bergen" ? "Rain till 6 pm" : name == "Jaipur" ? "Rain at 9 pm" : h > 20 ? "Sunrise 6:12" : h < 12 ? "Snow till 2 pm" : "Feels like 19\u00b0"; w.Under = time ? 64 : 81; w.Half = !time ? null : hh < 12 ? "am" : "pm";
             p.Resize(size);
             Native.RECT r;
             p.Draw(s.Idx, P, d.Solar(h), d.LevelsAt(h).Storm, false, w, out r);

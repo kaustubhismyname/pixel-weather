@@ -787,13 +787,11 @@ final class Scene
     static final class Ring { public double X, Y, Ph, Per; }
     static final class Flake { public double X, Y, V, Sway, Size; }
 
-    /** Seconds after which all movement starts over without a seam: 2.4, 1.2 (in rain and snow), or 0 for never. */
-    public double Loop;
-    private double keptLoop;
-    private boolean keptQuiet;
-    /** Degrees the moon is past the sun: 180 is full. South of the equator it is lit from the other side. */
+    /// <summary>Degrees the moon is past the sun: 180 is full, as in the original. South of the equator it is lit from the other side.</summary>
     public double Moon = 180;
     public boolean South;
+    /// <summary>Where the moon stands by night, in units, or 0 for the original's path.</summary>
+    public double MoonX;
     boolean MoonLit(double x, double y)
     {
         if (Moon == 180) return true;
@@ -801,8 +799,13 @@ final class Scene
         if (South) x = -x;
         return Moon < 180 ? x > edge : x < -edge;
     }
-    /** How bright its light is: a thin crescent leaves the lake nearly dark. */
+    /// <summary>How bright its light is: a thin crescent leaves the lake nearly dark.</summary>
     double MoonShine() { return Moon == 180 ? 1 : 0.25 + 0.75 * (1 - Math.cos(Moon * Math.PI / 180)) / 2; }
+
+    /** Seconds after which all movement starts over without a seam: 2.4, 1.2 (in rain and snow), or 0 for never. */
+    public double Loop;
+    private double keptLoop;
+    private boolean keptQuiet;
     /** Leaves out what comes and goes in the sky: the birds, and the stars' twinkling. */
     public boolean Quiet;
     private Flake[] looped;
@@ -912,13 +915,15 @@ final class Scene
         double top = P.Tone[0], horizon = P.Tone[1], mistTone = P.Tone[9], glitter = P.Tone[10];
         Levels lv = day.LevelsAt(h);
         double sto = lv.Storm, rain = lv.Rain, snow = lv.Snow, wind = lv.Wind, fog = lv.Fog;
-        Body sun = Snap(Light.SunAt(H)), moon = Snap(Light.MoonAt(H));
-        // On a phone the moon keeps clear of the weather on the left and the clock on the right, and goes between them.
-        if (Loop > 0 && (moon.X * K - 15 < 104 && moon.Y * K - 15 < 72 || moon.X * K + 20 > numbersLeft && moon.Y * K - 15 < 94))
+        Body sun = Snap(Light.SunAt(H)), moon = Light.MoonAt(H);
+        if (MoonX > 0)
         {
-            moon.X = (104 + numbersLeft) / 2 / K;
-            moon.Y = 20;
+            // By night it stands clear of the words and the numbers.
+            double aside = H < 12 ? 1 : M.Smooth(18.4, 19.4, H);
+            moon.X = M.Lerp(moon.X, MoonX, aside);
+            moon.Y = M.Lerp(moon.Y, 20, aside);
         }
+        moon = Snap(moon);
         double night = Light.NightAt(H);
         // A little mist lies on the lake through every night.
         double mist = Math.max(fog, 0.15 * (H > 8.4 ? M.Smooth(8.4, 24, H) : 1 - M.Smooth(4.6, 6.4, H)));

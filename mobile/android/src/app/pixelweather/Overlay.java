@@ -22,8 +22,8 @@ final class Overlay
 
     // ---- the numerals: a 5 by 10 skeleton set on the print's own cells ----
     static final String O = "#...#";
-    /** What the numerals are drawn from. */
-    static final List<List<Double>> Bones = new ArrayList<List<Double>>();
+    /// <summary>What the numerals are drawn from.</summary>
+    public static final List<List<Double>> Bones = new ArrayList<List<Double>>();
     static final byte[][] Digits = MakeDigits();
     static final byte[] Degree = MakeDegree();
 
@@ -108,7 +108,7 @@ final class Overlay
     }
 
     /// <summary>Either inks a cell, or makes the sun and the moon step back round it.</summary>
-    static void Set(byte[] idx, int i, int ink, boolean clearing)
+    public static void Set(byte[] idx, int i, int ink, boolean clearing)
     {
         if (!clearing) { idx[i] = (byte)ink; return; }
         if (ink == 0) return;
@@ -182,7 +182,7 @@ final class Overlay
         int n = !clock24 && Hour12(hour) < 10 ? 3 : 4;
         return TIME_RIGHT - (n * DIGIT_W + n * TIME_GAP + COLON);
     }
-    static int Hour12(int hour) { return hour % 12 == 0 ? 12 : hour % 12; }
+    public static int Hour12(int hour) { return hour % 12 == 0 ? 12 : hour % 12; }
     public static void Time(byte[] idx, int hour, int minute, boolean clock24)
     {
         int hh = clock24 ? hour : Hour12(hour);

@@ -15,7 +15,7 @@ USE
 Move:     drag the picture
 Resize:   drag an edge or a corner
 The day:  drag along the bars at the bottom
-Settings: right-click
+Settings: right-click (12 or 24 hours, city, size and more)
 Lost it:  start PixelWeather.exe again
 
 REMOVE

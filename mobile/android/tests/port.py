@@ -109,44 +109,18 @@ s = swap(s, [
  ('Math.sin(t * 1.3 + p.Sway)', 'Math.sin((Loop > 0 ? y * 0.05 : t * 1.3) + p.Sway)'),
  ('boolean same = keptDay == day && keptH == h && keptFlash == flash;', 'boolean same = keptDay == day && keptH == h && keptFlash == flash && keptLoop == Loop && keptQuiet == Quiet;'),
  ('keptFlash = flash; keptT = t;', 'keptFlash = flash; keptT = t; keptLoop = Loop; keptQuiet = Quiet;'),
- # The moon as it stands. At 180, full, all of this is the original.
- ('moon = Snap(Light.MoonAt(H));\n', '''moon = Snap(Light.MoonAt(H));
-        // On a phone the moon keeps clear of the weather on the left and the clock on the right, and goes between them.
-        if (Loop > 0 && (moon.X * K - 15 < 104 && moon.Y * K - 15 < 72 || moon.X * K + 20 > numbersLeft && moon.Y * K - 15 < 94))
-        {
-            moon.X = (104 + numbersLeft) / 2 / K;
-            moon.Y = 20;
-        }
-'''),
- ('                            if (d < moonR)\n', '                            boolean dark = d < moonR && !MoonLit(dx / moonR, dy / moonR);\n                            if (dark) o = M.Lerp(o, top + 0.28, moonFace); // a little earthlight\n                            else if (d < moonR)\n'),
- ('Math.exp(-(d - moonR) / 8) * 0.95 * night', 'Math.exp(-(d - moonR) / 8) * 0.95 * night * MoonShine()'),
- ('moon.Up ? night * 0.95 * (1 - sto) : 0', 'moon.Up ? night * 0.95 * (1 - sto) * MoonShine() : 0'),
- ('    public double Loop;\n', """    public double Loop;
-    /** Degrees the moon is past the sun: 180 is full. South of the equator it is lit from the other side. */
-    public double Moon = 180;
-    public boolean South;
-    boolean MoonLit(double x, double y)
-    {
-        if (Moon == 180) return true;
-        double edge = Math.cos(Moon * Math.PI / 180) * Math.sqrt(Math.max(0, 1 - y * y));
-        if (South) x = -x;
-        return Moon < 180 ? x > edge : x < -edge;
-    }
-    /** How bright its light is: a thin crescent leaves the lake nearly dark. */
-    double MoonShine() { return Moon == 180 ? 1 : 0.25 + 0.75 * (1 - Math.cos(Moon * Math.PI / 180)) / 2; }
-"""),
  ('    private double keptT;\n' if False else '    public double Loop;\n', '    public double Loop;\n    private double keptLoop;\n    private boolean keptQuiet;\n'),
 ])
 open('mobile/android/src/app/pixelweather/Scene.java', 'w', encoding='utf8', newline='\n').write(HEAD % 'Scene.cs' + s.split('\n\n', 1)[1] if False else HEAD % 'Scene.cs' + s)
 
 o = common(open('src/Overlay.cs', encoding='utf8').read())
 o = swap(o, [
- ('static final byte[][] Digits = ', '/** What the numerals are drawn from. */\n    static final List<List<Double>> Bones = new ArrayList<List<Double>>();\n    static final byte[][] Digits = '),
- ('all[n] = Stamp(g);', 'Bones.add(g);\n            all[n] = Stamp(g);'),
+ ('List<double>', 'List<Double>'),
+ ('new List<List<Double>>', 'new ArrayList<List<Double>>'), ('Bones.Add(', 'Bones.add('),
  ('int from, String[] rows)', 'int from, String... rows)'), ('rows[y].length', 'rows[y].length()'), ("rows[y][x] == '#'", "rows[y].charAt(x) == '#'"),
  ('o.Add(x); o.Add(y + from);', 'o.add((double)x); o.add((double)(y + from));'),
  ('o.Add(M.Round(M.Lerp(x0, x1, i / (double)(y1 - y0)) * 100) / 100.0);\n            o.Add(y0 + i);', 'o.add(M.Round(M.Lerp(x0, x1, i / (double)(y1 - y0)) * 100) / 100.0);\n            o.add((double)(y0 + i));'),
- ('List<double>', 'List<Double>'), ('new List<Double>', 'new ArrayList<Double>'), ('g.AddRange(new double[] { 0.33, 6, 0.67, 6 });', 'g.addAll(Arrays.asList(0.33, 6.0, 0.67, 6.0));'),
+ ('new List<Double>', 'new ArrayList<Double>'), ('g.AddRange(new double[] { 0.33, 6, 0.67, 6 });', 'g.addAll(Arrays.asList(0.33, 6.0, 0.67, 6.0));'),
  ('q < g.Count', 'q < g.size()'), ('g[q] * 3', 'g.get(q) * 3'), ('g[q + 1] * 3', 'g.get(q + 1) * 3'),
  ('List<int> cut = new List<int>()', 'List<Integer> cut = new ArrayList<Integer>()'), ('cut.Add(', 'cut.add('),
 ])

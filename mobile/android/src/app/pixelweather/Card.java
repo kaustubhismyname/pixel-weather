@@ -52,6 +52,7 @@ final class Card {
         if (face == null) face = Typeface.createFromAsset(c.getAssets(), "font.ttf");
         scene.Moon = moon;
         scene.South = south;
+        scene.MoonX = (Clock.left(12, clock24) - 24) / 2.0;
         int tall = M.Clamp(M.Round(h * (double) CW / w), SHORT, Scene.CH);
         large = tall >= LARGE;
         rows = large ? tall : Math.min(tall, Scene.SH);
@@ -241,6 +242,11 @@ final class Card {
         }
         if (line != null && !line.isEmpty()) { words(g, line, small, left, y, wide, ink, sky); y += 14 * cell; }
         words(g, city, small, left, y, wide, ink, sky);
+        if (!clock24) {
+            String half = bigHour < 12 ? "am" : "pm";
+            float of = 10.5f * cell;
+            words(g, half, of, right - measure(half, of), Clock.FOOT * cell - 0.72f * of, w, ink, sky);
+        }
         words(g, date, small, right - measure(date, small), 67 * cell, w, ink, sky);
         words(g, fact, small, right - measure(fact, small), 81 * cell, w, ink, sky);
         if (!large) return;

@@ -787,6 +787,21 @@ namespace PixelWeather
         struct Ring { public double X, Y, Ph, Per; }
         struct Flake { public double X, Y, V, Sway, Size; }
 
+        /// <summary>Degrees the moon is past the sun: 180 is full, as in the original. South of the equator it is lit from the other side.</summary>
+        public double Moon = 180;
+        public bool South;
+        /// <summary>Where the moon stands by night, in units, or 0 for the original's path.</summary>
+        public double MoonX;
+        bool MoonLit(double x, double y)
+        {
+            if (Moon == 180) return true;
+            double edge = Math.Cos(Moon * Math.PI / 180) * Math.Sqrt(Math.Max(0, 1 - y * y));
+            if (South) x = -x;
+            return Moon < 180 ? x > edge : x < -edge;
+        }
+        /// <summary>How bright its light is: a thin crescent leaves the lake nearly dark.</summary>
+        double MoonShine() { return Moon == 180 ? 1 : 0.25 + 0.75 * (1 - Math.Cos(Moon * Math.PI / 180)) / 2; }
+
         readonly Cloud[] clouds = MakeClouds();
         readonly int[] boltCells = MakeBolt();
         readonly Star[] stars = new Star[190];
@@ -872,7 +887,15 @@ namespace PixelWeather
             double top = P.Tone[0], horizon = P.Tone[1], mistTone = P.Tone[9], glitter = P.Tone[10];
             Levels lv = day.LevelsAt(h);
             double sto = lv.Storm, rain = lv.Rain, snow = lv.Snow, wind = lv.Wind, fog = lv.Fog;
-            Body sun = Snap(Light.SunAt(H)), moon = Snap(Light.MoonAt(H));
+            Body sun = Snap(Light.SunAt(H)), moon = Light.MoonAt(H);
+            if (MoonX > 0)
+            {
+                // By night it stands clear of the words and the numbers.
+                double aside = H < 12 ? 1 : M.Smooth(18.4, 19.4, H);
+                moon.X = M.Lerp(moon.X, MoonX, aside);
+                moon.Y = M.Lerp(moon.Y, 20, aside);
+            }
+            moon = Snap(moon);
             double night = Light.NightAt(H);
             // A little mist lies on the lake through every night.
             double mist = Math.Max(fog, 0.15 * (H > 8.4 ? M.Smooth(8.4, 24, H) : 1 - M.Smooth(4.6, 6.4, H)));
@@ -944,7 +967,7 @@ namespace PixelWeather
 
                 bool bySun = sun.Up && daylight > 0.3;
                 DrawLake(top, horizon, t, wind, rain, night, flash, bySun ? sun.X : moon.X,
-                    bySun ? daylight * skyOn * glitter : moon.Up ? night * 0.95 * (1 - sto) : 0);
+                    bySun ? daylight * skyOn * glitter : moon.Up ? night * 0.95 * (1 - sto) * MoonShine() : 0);
 
                 Array.Copy(tone, moved, tone.Length);
                 keptDay = day; keptH = h; keptFlash = flash; keptT = t;
@@ -1065,14 +1088,16 @@ namespace PixelWeather
                             if (moon.Up)
                             {
                                 double dx = ux - moon.X, dy = uy - moon.Y, d = M.Hypot(dx, dy);
-                                if (d < moonR)
+                                bool dark = d < moonR && !MoonLit(dx / moonR, dy / moonR);
+                                if (dark) o = M.Lerp(o, top + 0.28, moonFace); // a little earthlight
+                                else if (d < moonR)
                                 {
                                     bool sea = M.Hypot(dx + 2.2, dy + 1.8) < 2.3 || M.Hypot(dx + 0.2, dy + 3) < 1.5
                                         || M.Hypot(dx - 2.6, dy - 1.6) < 1.7 || M.Hypot(dx - 1.6, dy + 3.6) < 1
                                         || M.Hypot(dx + 1.6, dy - 3.6) < 0.9 || M.Hypot(dx - 4.6, dy + 1.4) < 0.7;
                                     o = M.Lerp(o, sea ? 2.05 + (M.Fbm(dx + 20, dy + 20) - 0.5) * 0.7 : 3.2, moonFace);
                                 }
-                                else o += Math.Exp(-(d - moonR) / 8) * 0.95 * night;
+                                else o += Math.Exp(-(d - moonR) / 8) * 0.95 * night * MoonShine();
                             }
                         }
                     }

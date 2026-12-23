@@ -15,15 +15,20 @@ namespace PixelWeather
         public string Text; public float Size; public int MaxWidth;
         public int X, Y, W, H, Ink;
         public byte[] Cover, Halo;
+        public bool Deep; // on the darkest ink, to be read over a cloud
     }
 
     /// <summary>What the words on the card say.</summary>
     struct Words
     {
-        public string Name, Line, Hour; public double HourCell; public bool Clock24, Axis; public double NameWidth;
+        public string Name, Line, Hour, Range, Date, Fact, Half;
+        /// <summary>The row of cells that the date stands at.</summary>
+        public int Under;
+        public double HourCell; public bool Clock24, Axis; public double NameWidth;
         public bool Same(Words o)
         {
-            return Name == o.Name && Line == o.Line && Hour == o.Hour && HourCell == o.HourCell && Clock24 == o.Clock24 && Axis == o.Axis && NameWidth == o.NameWidth;
+            return Name == o.Name && Line == o.Line && Hour == o.Hour && HourCell == o.HourCell && Clock24 == o.Clock24 && Axis == o.Axis && NameWidth == o.NameWidth
+                && Range == o.Range && Date == o.Date && Fact == o.Fact && Half == o.Half && Under == o.Under;
         }
     }
 
@@ -50,7 +55,7 @@ namespace PixelWeather
         bool all = true;
 
         Words words;
-        readonly Label[] labels = new Label[7];
+        readonly Label[] labels = new Label[11];
         int[] ink = new int[4]; int skyInk;
         static readonly PrivateFontCollection fonts = LoadFont();
         static IntPtr fontData;
@@ -343,7 +348,7 @@ namespace PixelWeather
 
         void PaintLabel(Label l, int from, int to)
         {
-            int c = ink[l.Ink];
+            int c = ink[l.Ink], under = l.Deep ? ink[0] : skyInk;
             for (int y = Math.Max(0, from - l.Y); y < l.H && l.Y + y < to; y++)
             {
                 int* o = bits + (l.Y + y + Margin) * Width + Margin + l.X;
@@ -351,7 +356,7 @@ namespace PixelWeather
                 {
                     if (l.X + x < 0 || l.X + x >= CardW) continue;
                     int h = l.Halo == null ? 0 : l.Halo[i], v = l.Cover[i];
-                    if (h > 0) o[x] = Blend(o[x], skyInk, h + (h >> 7));
+                    if (h > 0) o[x] = Blend(o[x], under, h + (h >> 7));
                     if (v > 0) o[x] = Blend(o[x], c, v + (v >> 7));
                 }
             }
@@ -371,6 +376,9 @@ namespace PixelWeather
             Place(0, left, top, name * 1.12, 0);
             Set(1, words.Line, line, max, 3, true);
             Place(1, left, top + name * 1.12 + Cq(2, 0), line * 1.41, 0);
+            // The day's range below that; on the right, under the numbers, the date and what matters now.
+            Set(7, words.Range, line, max, 3, true, true);
+            Place(7, left, top + name * 1.12 + Cq(2, 0) + line * 1.41, line * 1.41, 0);
             double cell = CardW / (double)CW, base18 = Cq(18, 0);
             Set(2, words.Hour, hour, CardW / 2, 3, false);
             if (labels[2] != null)
@@ -378,6 +386,14 @@ namespace PixelWeather
                 double half = labels[2].W / 2.0 + CardW * 0.03;
                 Place(2, M.Clamp(words.HourCell * cell, half, CardW - half), CardH * 0.76 + base18 - 0.66 * hour, hour * 1.33, 0.5);
             }
+            double right = CardW - left, below = words.Under * cell;
+            Set(8, words.Date, line, CardW / 2, 3, true, true);
+            Place(8, right, below, line * 1.3, 1);
+            Set(9, words.Fact, line, CardW / 2, 3, true, true);
+            Place(9, right, below + line * 1.3, line * 1.3, 1);
+            float half12 = Cq(16, 11);
+            Set(10, words.Half, half12, CardW / 4, 3, true, true);
+            Place(10, right, Clock.FOOT * cell - half12 * 0.98, half12 * 1.28, 1);
             for (int i = 0; i < 4; i++)
             {
                 string t = !words.Axis ? null : i == 0 && !words.Clock24 ? "12 am" : Day.HourLabel(i * 6, words.Clock24);
@@ -393,16 +409,16 @@ namespace PixelWeather
             l.X = M.Round(x - (l.W - 2 * PAD) * anchor) - PAD;
             l.Y = M.Round(y + (lineHeight - (l.H - 2 * PAD)) / 2) - PAD;
         }
-        void Set(int n, string text, float size, int max, int inkNo, bool halo)
+        void Set(int n, string text, float size, int max, int inkNo, bool halo, bool deep = false)
         {
             if (string.IsNullOrEmpty(text)) { labels[n] = null; return; }
             Label l = labels[n];
             if (l != null && l.Text == text && l.Size == size && l.MaxWidth == max) return;
             l = new Label();
-            l.Text = text; l.Size = size; l.MaxWidth = max; l.Ink = inkNo;
+            l.Text = text; l.Size = size; l.MaxWidth = max; l.Ink = inkNo; l.Deep = deep;
             // The embedded font has Latin letters only. Other scripts get the system's.
             bool latin = fonts.Families.Length > 0;
-            foreach (char ch in text) if (ch > 0x24f && ch != 0x2026 && ch != 0x2019) latin = false;
+            foreach (char ch in text) if (ch > 0x24f && ch != 0x2026 && ch != 0x2019 && ch != 0x2191 && ch != 0x2193) latin = false;
             using (Font f = latin ? new Font(fonts.Families[0], size, GraphicsUnit.Pixel) : new Font("Segoe UI", size, GraphicsUnit.Pixel))
             using (StringFormat sf = new StringFormat(StringFormat.GenericTypographic))
             using (Bitmap one = new Bitmap(1, 1, PixelFormat.Format32bppArgb))
@@ -431,11 +447,11 @@ namespace PixelWeather
                     bm.UnlockBits(d);
                 }
             }
-            if (halo) l.Halo = MakeHalo(l.Cover, l.W, l.H, Math.Max(1, M.Round(size * 0.09)));
+            if (halo) l.Halo = MakeHalo(l.Cover, l.W, l.H, Math.Max(1, M.Round(size * (deep ? 0.13 : 0.09))), deep ? 9 : 4);
             labels[n] = l;
         }
-        /// <summary>The words blurred, four times over.</summary>
-        static byte[] MakeHalo(byte[] cover, int w, int h, int r)
+        /// <summary>The words blurred, several times over.</summary>
+        static byte[] MakeHalo(byte[] cover, int w, int h, int r, int times)
         {
             float[] a = new float[w * h], b = new float[w * h];
             for (int i = 0; i < a.Length; i++) a[i] = cover[i] / 255f;
@@ -457,7 +473,7 @@ namespace PixelWeather
                     }
             }
             byte[] o = new byte[w * h];
-            for (int i = 0; i < o.Length; i++) o[i] = (byte)M.Round(255 * (1 - Math.Pow(1 - Math.Min(1, a[i]), 4)));
+            for (int i = 0; i < o.Length; i++) o[i] = (byte)M.Round(255 * (1 - Math.Pow(1 - Math.Min(1, a[i]), times)));
             return o;
         }
 

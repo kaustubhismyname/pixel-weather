@@ -19,6 +19,8 @@ namespace PixelWeather
 
         // ---- the numerals: a 5 by 10 skeleton set on the print's own cells ----
         const string O = "#...#";
+        /// <summary>What the numerals are drawn from.</summary>
+        public static readonly List<List<double>> Bones = new List<List<double>>();
         static readonly byte[][] Digits = MakeDigits();
         static readonly byte[] Degree = MakeDegree();
 
@@ -59,6 +61,7 @@ namespace PixelWeather
                     case 8: Dots(g, 0, ".###.", O, O, O, ".###.", O, O, O, O, ".###."); break;
                     case 9: Dots(g, 0, ".###.", O, O, O, O, ".####", "....#", "....#", O, ".###."); break;
                 }
+                Bones.Add(g);
                 all[n] = Stamp(g);
             }
             return all;
@@ -102,7 +105,7 @@ namespace PixelWeather
         }
 
         /// <summary>Either inks a cell, or makes the sun and the moon step back round it.</summary>
-        static void Set(byte[] idx, int i, int ink, bool clearing)
+        public static void Set(byte[] idx, int i, int ink, bool clearing)
         {
             if (!clearing) { idx[i] = (byte)ink; return; }
             if (ink == 0) return;
@@ -176,7 +179,7 @@ namespace PixelWeather
             int n = !clock24 && Hour12(hour) < 10 ? 3 : 4;
             return TIME_RIGHT - (n * DIGIT_W + n * TIME_GAP + COLON);
         }
-        static int Hour12(int hour) { return hour % 12 == 0 ? 12 : hour % 12; }
+        public static int Hour12(int hour) { return hour % 12 == 0 ? 12 : hour % 12; }
         public static void Time(byte[] idx, int hour, int minute, bool clock24)
         {
             int hh = clock24 ? hour : Hour12(hour);

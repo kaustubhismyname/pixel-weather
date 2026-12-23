@@ -2,11 +2,13 @@ package app.pixelweather;
 
 /** The phone's clock numerals: the same bones as the big ones, two thirds as large. */
 final class Clock {
-    private static final int CW = Scene.CW, STEP = 4, PEN = 5, W = 4 * STEP + PEN, H = 9 * STEP + PEN, GAP = 4, DROP = 2, RIGHT = 256;
-    static final int TOP = 18;
+    private static final int CW = Scene.CW, STEP = 4, PEN = 5, W = 4 * STEP + PEN, H = 9 * STEP + PEN, GAP = 4, DROP = 2;
+    static final int TOP = 18, FOOT = TOP + H;
+    /** In 12 hours the numbers leave room for am or pm. */
+    static int right(boolean clock24) { return clock24 ? 256 : 239; }
     private static final boolean[][] digits = new boolean[10][];
 
-    static int left(int hour, boolean clock24) { return RIGHT - ((!clock24 && Overlay.Hour12(hour) < 10 ? 3 : 4) * (W + GAP) + PEN); }
+    static int left(int hour, boolean clock24) { return right(clock24) - ((!clock24 && Overlay.Hour12(hour) < 10 ? 3 : 4) * (W + GAP) + PEN); }
 
     private static boolean on(boolean[] b, int x, int y) { return x >= 0 && y >= 0 && x < W && y < H && b[y * W + x]; }
     private static boolean[] digit(int n) {

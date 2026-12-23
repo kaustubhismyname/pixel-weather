@@ -21,7 +21,8 @@ It needs Windows 10 or 11 with .NET Framework 4.8, which is part of Windows 11 a
 - **Move it:** drag the picture.
 - **Resize it:** drag an edge or a corner. It leans towards 276, 552 and 828 px, which are the sharpest.
 - **Look through the day:** drag along the bars at the bottom. It returns to now after a few seconds.
-- **Everything else:** right-click. Sizes, temperature or time as the big numbers, °C or °F, 12 or 24 hours, city, always on top, lock, animation, start with Windows, exit.
+- **It shows:** the city, the weather, the day's high and low, the date, and one line of what matters now, such as "Rain at 4 pm", "Feels like" or the next sunrise. The moon has its real phase.
+- **Everything else:** right-click. Sizes, temperature or time as the big numbers, °C or °F, 12 (with am/pm) or 24 hours, city, always on top, lock, animation, start with Windows, exit.
 - **Lost it?** Start `PixelWeather.exe` again and it comes to the front.
 
 **To remove it:** turn off *Start with Windows* in the menu, choose *Exit*, and delete the folder.

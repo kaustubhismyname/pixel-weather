@@ -141,7 +141,7 @@ namespace PixelWeather
     sealed class Forecast
     {
         public DateTime Start; public int Offset; public DateTime Fetched;
-        double[] temps; int[] codes; double[] rise, set;
+        double[] temps, feels; int[] codes; double[] rise, set;
 
         static string Need(Dictionary<string, object> o, string k) { return Convert.ToString(o[k], CultureInfo.InvariantCulture); }
         static List<object> Items(Dictionary<string, object> o, string k) { return (List<object>)o[k]; }
@@ -171,6 +171,11 @@ namespace PixelWeather
                 f.temps[i] = before;
                 f.codes[i] = i < c.Count && c[i] is double ? (int)(double)c[i] : i > 0 ? f.codes[i - 1] : 0;
             }
+            // Forecasts kept from an earlier version do not say how warm it feels.
+            object q;
+            List<object> a = hourly.TryGetValue("apparent_temperature", out q) ? q as List<object> : null;
+            f.feels = new double[t.Count];
+            for (int i = 0; i < t.Count; i++) f.feels[i] = a != null && i < a.Count && a[i] is double ? (double)a[i] : double.NaN;
             f.rise = new double[r.Count]; f.set = new double[r.Count];
             for (int i = 0; i < r.Count; i++) { f.rise[i] = Clock(r[i]); f.set[i] = i < s.Count ? Clock(s[i]) : double.NaN; }
             return f;
@@ -189,12 +194,34 @@ namespace PixelWeather
             return new Day(e, rise[d], set[d], fahrenheit);
         }
 
+        static double As(double celsius, bool fahrenheit) { return fahrenheit ? celsius * 9 / 5 + 32 : celsius; }
+        /// <summary>The day's highest and lowest temperature.</summary>
+        public string Range(DateTime date, bool fahrenheit)
+        {
+            int from = (date.Date - Start).Days * 24;
+            double a = double.MinValue, b = double.MaxValue;
+            for (int i = from; i < from + 24; i++) { a = Math.Max(a, temps[i]); b = Math.Min(b, temps[i]); }
+            return "\u2191" + M.Round(As(a, fahrenheit)) + "\u00b0 \u2193" + M.Round(As(b, fahrenheit)) + "\u00b0";
+        }
+        /// <summary>The line of what is worth knowing at that time of the place's own.</summary>
+        public string Fact(DateTime local, bool fahrenheit, bool clock24, bool sunset)
+        {
+            double hour = (local - Start).TotalHours;
+            Sky[] sky = new Sky[codes.Length];
+            for (int i = 0; i < sky.Length; i++) sky[i] = Day.FromCode(0, codes[i]).Condition;
+            double[] sun = new double[rise.Length * 2];
+            for (int i = 0; i < rise.Length; i++) { sun[i * 2] = i * 24 + rise[i]; sun[i * 2 + 1] = i * 24 + set[i]; }
+            int n = M.Clamp((int)hour, 0, temps.Length - 1), m = Math.Min(temps.Length - 1, n + 1);
+            double k = M.Clamp01(hour - n);
+            return Facts.Line(sky, hour, sun, As(M.Lerp(temps[n], temps[m], k), fahrenheit), As(M.Lerp(feels[n], feels[m], k), fahrenheit), fahrenheit, clock24, sunset);
+        }
+
         public static string Fetch(double lat, double lon)
         {
             CultureInfo c = CultureInfo.InvariantCulture;
             // Two decimals are about a kilometre: enough for a forecast, and no more than it needs to know.
             return Http.Get("api.open-meteo.com", "/v1/forecast?latitude=" + lat.ToString("0.##", c) + "&longitude=" + lon.ToString("0.##", c)
-                + "&hourly=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=3");
+                + "&hourly=temperature_2m,apparent_temperature,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=3");
         }
         public static List<Place> Find(string name)
         {

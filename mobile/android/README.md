@@ -4,7 +4,8 @@ A home screen widget: the time, the weather and the city over the moving picture
 
 - **Install:** open `PixelWeather.apk` on the phone and allow the install. Open the app, choose a city, tap "Add to home screen".
 - **Shows:** the time and date, the temperature with the day's high and low, the weather, the city, and one line of what matters now: rain, snow, storms or fog within 12 hours, a sunrise or sunset within two, how warm it feels if that differs by 3 degrees, or else the next sunrise or sunset.
-- **Large size:** made about square, it has the bars of the hours. Android has no dragging inside a widget, so they are tapped: the picture shows that hour of today and returns to now after ten seconds.
+- **Large size:** made about square, it has the bars of the hours. Android has no dragging inside a widget, so they are tapped: the picture shows that hour of today and glides back to now after ten seconds, with the light and the land changing on the way.
+- **Clock:** 12 hours with am/pm, or 24. It starts as the phone has it, and a switch in the app changes it.
 - **Moon:** has its real phase. Where it stands in the sky is only for looks.
 - **Resize:** hold the widget and drag its edges. The pencil there changes the city.
 - **Tap:** opens the phone's alarms.
@@ -20,4 +21,4 @@ Measured on a moto g73 5G (Android 14): the lake moves 10 times a second, rain a
 
 `build.ps1` needs a JDK 17 and Google's command-line tools in `mobile/.sdk` (build-tools 34.0.0, platform android-34). `signing/` is made on the first build and is not in git. Keep a copy of it: without it, an update cannot be installed over an earlier version.
 
-`tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, `FactsTest.java` checks the moon and the line, `Moons.java` draws the moon to look at, and the scripts try the app on a phone over USB.
+`Clock.java` and `Facts.java` have twins in `src/`: change both. `tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, `FactsTest.java` checks the moon and the line, `Moons.java` draws the moon to look at, and the scripts try the app on a phone over USB.
