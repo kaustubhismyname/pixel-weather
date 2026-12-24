@@ -44,6 +44,7 @@ If a change cannot or should not reach every port, say so in the pull request.
 - **Keep it light.** Nothing is drawn while the widget is covered, locked away or on a dark screen. On Linux, GTK, curl and image loading run in a helper process (`Child.cs`), so they never stay in the widget's memory.
 - **The Linux program must run on glibc 2.34.** `linux/build.sh` stops if it would need another version.
 - **System libraries change.** `linux/Lettering.cs` reads FreeType's structures directly, and CI has an older FreeType than rolling distros such as Arch. After changing it, run `Tests large` on a new FreeType too.
+- **Desktops differ.** The tests run under openbox, which behaves unlike GNOME or KDE. After changing the window's type, layer or states in `linux/Desktop.cs`, try GNOME too, with a switch between workspaces.
 - **Privacy.** The widget talks to Open-Meteo and to GitHub (for the latest version number), and to nobody else. Positions are sent with two decimals at most. No tracking. If this changes, the Privacy part of `README.md` must too.
 - **Polar days are real.** Open-Meteo gives a sunset equal to the sunrise when the sun stays down, and 24 hours later when it stays up. A sunset can also fall after midnight.
 - **Licence.** The scene is ported from a chatcn component that is not open source; read `NOTICE.md`. Do not take it out as a component, and do not commit `reference/`.
