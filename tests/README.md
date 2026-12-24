@@ -9,6 +9,7 @@ The original source of the scene is not kept here. To compare with it, save the 
 - `Even.cs` checks that no cell is wider than another at 121 sizes.
 - `Shots.cs` draws PNG files at several sizes and times one frame. `Net.cs` tries the city search and failures.
 - `behave-*.ps1` and `soak.ps1` drive a running widget and log its memory, CPU and GPU.
+- `Under.cs` imitates a PC whose desktop rises when it is clicked, and checks that the widget stays in view: `bin/Under.exe WIDGET.exe DATA-FOLDER`.
 - `MakeIcon.cs` draws the icon.
 
 `tests/build.ps1` builds them all.

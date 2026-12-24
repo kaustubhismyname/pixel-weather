@@ -307,10 +307,11 @@ namespace PixelWeather
             covered = IsCovered(out under);
             if (!set.OnTop)
             {
-                // "Show desktop" lifts the desktop over everything. Go with it, and come back down after.
-                bool desk = ShowsDesktop();
-                if (under && !raised && desk) { raised = true; Layer(); covered = false; }
-                else if (raised && !desk && Now > raisedUntil) { raised = false; Layer(); covered = IsCovered(out under); }
+                // "Show desktop", and on some PCs a mere click, lifts the desktop. Go with it, and come back down after.
+                bool lift = LIFTS && under && !raised && ShowsDesktop();
+                if (lift) { raised = true; Layer(); covered = false; }
+                else if (raised && Now > raisedUntil && !(LIFTS && ShowsDesktop())) { raised = false; Layer(); covered = IsCovered(out under); }
+                else if (!raised && (under || Adrift())) { Layer(); covered = IsCovered(out under); }
             }
             bool full = IsFullScreen();
             if (full != fullScreen) { fullScreen = full; if (set.OnTop) Layer(); }
@@ -505,7 +506,7 @@ namespace PixelWeather
             m.Add(new Entry(12, "E&xit", false, false));
             return m;
         }
-        const string ABOUT = "Pixel Weather for " + Settings.SYSTEM + " 1.0\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev).\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).";
+        const string ABOUT = "Pixel Weather for " + Settings.SYSTEM + " 1.0.1\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev).\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).";
         void Do(int id, bool starts)
         {
             if (id >= 100 && id < 100 + Sizes.Length)

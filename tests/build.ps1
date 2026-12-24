@@ -11,3 +11,4 @@ $font='-resource:assets\HedvigLettersSans-Regular.ttf,font.ttf'; $draw='src\Scen
 & $csc -nologo -optimize+ -nowarn:649 -out:bin\FactsTest.exe src\Scene.cs src\Facts.cs tests\FactsTest.cs
 & $csc -nologo -optimize+ -unsafe $font -out:bin\Letters.exe src\Lettering.cs tests\Letters.cs
 & $csc -nologo -optimize+ -unsafe -nowarn:649 $font -out:bin\Cards.exe @draw tests\Cards.cs
+& $csc -nologo -out:bin\Under.exe -r:System.Windows.Forms.dll tests\Under.cs

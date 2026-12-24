@@ -115,6 +115,10 @@ namespace PixelWeather
                 (long)X.Atom("_NET_WM_STATE_STICKY"), (long)X.Atom("_NET_WM_STATE_SKIP_TASKBAR"), (long)X.Atom("_NET_WM_STATE_SKIP_PAGER"));
             X.Set(window, "_NET_WM_DESKTOP", "CARDINAL", 0xffffffff);
         }
+        /// <summary>Its window manager keeps it below the others by itself.</summary>
+        static bool Adrift() { return false; }
+        /// <summary>Whether it has to be always on top to be seen over a lifted desktop.</summary>
+        static readonly bool LIFTS = true;
         void Layer()
         {
             if (!mapped) return;

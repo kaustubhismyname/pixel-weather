@@ -10,7 +10,7 @@ namespace PixelWeather
     {
         public const int WM_SHOW_YOURSELF = 0x8002;
         const int WM_FORECAST = 0x8001;
-        const int FRAME = 1, WATCH = 2;
+        const int FRAME = 1, WATCH = 2, AGAIN = 3;
         const uint SWP_QUIET = 0x0001 | 0x0002 | 0x0010; // no size, no move, no activate
         static readonly IntPtr TOPMOST = (IntPtr)(-1), BOTTOM = (IntPtr)1;
         Native.WinEventProc onForeground; // kept, so it is not collected
@@ -22,13 +22,20 @@ namespace PixelWeather
             cp.Style = unchecked((int)0x80000000);
             cp.ExStyle = 0x80000 | 0x80 | 0x8000000; // layered, no taskbar button, never takes the focus
             CreateHandle(cp);
-            onForeground = delegate { if (!menuOpen) Watch(); };
+            onForeground = delegate
+            {
+                if (menuOpen) return;
+                Watch();
+                // The windows may change places just after the focus does.
+                again = 4; Native.SetTimer(Handle, (IntPtr)AGAIN, 50, IntPtr.Zero);
+            };
             Native.SetWinEventHook(3, 3, IntPtr.Zero, onForeground, 0, 0, 0);
             Native.WTSRegisterSessionNotification(Handle, 0);
             Guid display = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47");
             Native.RegisterPowerSettingNotification(Handle, ref display, 0);
             Native.SetTimer(Handle, (IntPtr)WATCH, 1000, IntPtr.Zero);
         }
+        int again;
         void Appear() { Native.ShowWindow(Handle, 8); }
         void Quit() { DestroyHandle(); Application.ExitThread(); }
         /// <summary>Has Arrived() called, from another thread.</summary>
@@ -73,15 +80,23 @@ namespace PixelWeather
             {
                 if (!Native.IsWindowVisible(w) || Native.IsIconic(w)) continue;
                 int ex = Native.GetWindowLong(w, -20);
-                if ((ex & (0x80000 | 0x20)) != 0) continue; // see-through ones hide nothing for certain
+                bool desk = IsDesktop(Native.ClassOf(w));
+                if (!desk && (ex & (0x80000 | 0x20)) != 0) continue; // see-through ones hide nothing for certain
                 int cloaked;
                 if (Native.DwmGetWindowAttribute(w, 14, out cloaked, 4) == 0 && cloaked != 0) continue;
                 Native.RECT r;
                 if (Native.DwmGetWindowAttribute(w, 9, out r, 16) != 0 && !Native.GetWindowRect(w, out r)) continue;
                 if (r.R <= cardX || r.L >= cardX + print.CardW || r.B <= cardY || r.T >= cardY + print.CardH) continue;
-                if (IsDesktop(Native.ClassOf(w))) { underDesktop = true; continue; }
+                if (desk)
+                {
+                    // What it hides itself does not count: only what is above it.
+                    underDesktop = true; gone = false;
+                    Native.SetRectRgn(left, cardX, cardY, cardX + print.CardW, cardY + print.CardH);
+                    continue;
+                }
+                if (gone) continue;
                 Native.SetRectRgn(other, r.L, r.T, r.R, r.B);
-                if (Native.CombineRgn(left, left, other, 4) == 1) { gone = true; break; }
+                if (Native.CombineRgn(left, left, other, 4) == 1) gone = true;
             }
             Native.DeleteObject(left);
             Native.DeleteObject(other);
@@ -110,10 +125,50 @@ namespace PixelWeather
             Native.POWERSTATUS p;
             saver = Native.GetSystemPowerStatus(out p) && p.Saver == 1;
         }
+        /// <summary>On Windows it is enough to be right above the desktop.</summary>
+        static readonly bool LIFTS = false;
         void Layer()
         {
             bool top = (set.OnTop && !fullScreen) || raised;
-            Native.SetWindowPos(Handle, top ? TOPMOST : BOTTOM, 0, 0, 0, 0, SWP_QUIET);
+            if (!Native.SetWindowPos(Handle, top ? TOPMOST : Perch(), 0, 0, 0, 0, SWP_QUIET) && !top)
+                Native.SetWindowPos(Handle, BOTTOM, 0, 0, 0, 0, SWP_QUIET);
+        }
+        /// <summary>
+        /// The place right above the desktop, as what to be put behind. The bottom is not enough: on some PCs, such as
+        /// those with a slide show for a wallpaper, the desktop is a window that comes up when it is clicked.
+        /// </summary>
+        IntPtr Perch()
+        {
+            IntPtr before = IntPtr.Zero, w = Native.GetWindow(Handle, 0);
+            for (int guard = 0; guard < 5000 && w != IntPtr.Zero; guard++, w = Native.GetWindow(w, 2))
+            {
+                if (w == Handle) continue;
+                if (IsDesktopHere(w))
+                {
+                    if (before != IntPtr.Zero && (Native.GetWindowLong(before, -20) & 8) == 0) return before;
+                    // Only windows that are always on top are above it: the first place below those.
+                    return (Native.GetWindowLong(Handle, -20) & 8) != 0 ? (IntPtr)(-2) : IntPtr.Zero;
+                }
+                before = w;
+            }
+            return BOTTOM;
+        }
+        bool IsDesktopHere(IntPtr w)
+        {
+            Native.RECT r;
+            return Native.IsWindowVisible(w) && IsDesktop(Native.ClassOf(w)) && Native.GetWindowRect(w, out r)
+                && r.R > cardX && r.L < cardX + print.CardW && r.B > cardY && r.T < cardY + print.CardH;
+        }
+        /// <summary>Whether another window has come between it and the desktop, as when the desktop went back down.</summary>
+        bool Adrift()
+        {
+            IntPtr w = Handle;
+            for (int guard = 0; guard < 5000 && (w = Native.GetWindow(w, 2)) != IntPtr.Zero; guard++)
+            {
+                if (!Native.IsWindowVisible(w)) continue;
+                return !IsDesktop(Native.ClassOf(w));
+            }
+            return false;
         }
 
         Native.RECT WorkArea(int x, int y, int w, int h)
@@ -171,7 +226,11 @@ namespace PixelWeather
         {
             switch (m.Msg)
             {
-                case 0x113: if ((int)m.WParam == FRAME) Frame(false); else Watch(); return;
+                case 0x113:
+                    if ((int)m.WParam == FRAME) { Frame(false); return; }
+                    if ((int)m.WParam == AGAIN && (--again <= 0 || menuOpen)) Native.KillTimer(Handle, (IntPtr)AGAIN);
+                    if (!menuOpen || (int)m.WParam == WATCH) Watch();
+                    return;
                 case 0x20: Cursor(); m.Result = (IntPtr)1; return;
                 case 0x21: m.Result = (IntPtr)3; return; // a click does not take the focus
                 case 0x201: Down(); return;
@@ -179,11 +238,11 @@ namespace PixelWeather
                 case 0x202: Up(); return;
                 case 0x215: Up(); return;
                 case 0x205: Menu(); return;
-                case 0x46: // the desktop's layer stays at the bottom, whoever clicks it
+                case 0x46: // it stays on the desktop, whoever clicks it
                     if (!set.OnTop && !raised)
                     {
                         Native.WINDOWPOS* p = (Native.WINDOWPOS*)m.LParam;
-                        p->After = BOTTOM;
+                        p->After = Perch();
                         p->Flags &= ~4u;
                     }
                     break;

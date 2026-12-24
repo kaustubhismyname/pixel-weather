@@ -1,6 +1,14 @@
-# Pixel Weather 1.0
+# Pixel Weather 1.0.1
 
-The first release: a pixel landscape for your desktop and phone that follows the real hour and the real forecast.
+**Fixed on Windows:** on some PCs the widget disappeared when you right-clicked the desktop, and came back only after a refresh. It now stays in view.
+
+To update, choose *Exit* in the widget's right-click menu, and replace the old `PixelWeather.exe` with the new one. Your city and settings stay.
+
+The Linux version has the new number and is otherwise the same. The Android app is unchanged.
+
+---
+
+**Pixel Weather** is a pixel landscape for your desktop and phone that follows the real hour and the real forecast.
 
 - The sun, the light, rain, snow and the moon's real phase, always moving
 - The date, the day's high and low, and one line of what matters now, such as "Rain at 4 pm"

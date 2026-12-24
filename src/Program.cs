@@ -7,7 +7,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Pixel Weather")]
 [assembly: AssemblyDescription("Pixel Weather, a light desktop widget")]
 [assembly: AssemblyProduct("Pixel Weather")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 namespace PixelWeather
 {
