@@ -26,8 +26,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs;../../tests/Golden.cs;../../tests/FactsTest.cs;../../tests/Cards.cs" />
-    <Compile Include="../Native.cs;../X.cs;../Surface.cs;../Lettering.cs" />
-    <Compile Include="../../src/Scene.cs;../../src/Overlay.cs;../../src/Facts.cs;../../src/Presenter.cs" />
+    <Compile Include="../Child.cs;../Http.cs;../Native.cs;../X.cs;../Surface.cs;../Lettering.cs" />
+    <Compile Include="../../src/Scene.cs;../../src/Overlay.cs;../../src/Facts.cs;../../src/Weather.cs;../../src/Presenter.cs" />
     <EmbeddedResource Include="../../assets/HedvigLettersSans-Regular.ttf" LogicalName="font.ttf" />
     <LinkerArg Include="$(OlderObject)" />
     <LinkerArg Include="-Wl,--wrap=fmod" />

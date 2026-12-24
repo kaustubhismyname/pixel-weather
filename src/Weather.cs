@@ -94,12 +94,14 @@ namespace PixelWeather
 
         static string Need(Dictionary<string, object> o, string k) { return Convert.ToString(o[k], CultureInfo.InvariantCulture); }
         static List<object> Items(Dictionary<string, object> o, string k) { return (List<object>)o[k]; }
-        static double Clock(object v)
+        /// <summary>The hours from that day's midnight. A sun that sets after the next one gives more than 24.</summary>
+        static double Clock(object v, DateTime day)
         {
             string s = v as string;
             int q = s == null ? -1 : s.IndexOf('T');
-            if (q < 0 || s.Length < q + 6) return double.NaN;
-            return int.Parse(s.Substring(q + 1, 2)) + int.Parse(s.Substring(q + 4, 2)) / 60.0;
+            if (q != 10 || s.Length < q + 6) return double.NaN;
+            int days = (DateTime.ParseExact(s.Substring(0, q), "yyyy-MM-dd", CultureInfo.InvariantCulture) - day).Days;
+            return days * 24 + int.Parse(s.Substring(q + 1, 2)) + int.Parse(s.Substring(q + 4, 2)) / 60.0;
         }
         public static Forecast Read(string json, DateTime fetched)
         {
@@ -126,7 +128,7 @@ namespace PixelWeather
             f.feels = new double[t.Count];
             for (int i = 0; i < t.Count; i++) f.feels[i] = a != null && i < a.Count && a[i] is double ? (double)a[i] : double.NaN;
             f.rise = new double[r.Count]; f.set = new double[r.Count];
-            for (int i = 0; i < r.Count; i++) { f.rise[i] = Clock(r[i]); f.set[i] = i < s.Count ? Clock(s[i]) : double.NaN; }
+            for (int i = 0; i < r.Count; i++) { DateTime day = f.Start.AddDays(i); f.rise[i] = Clock(r[i], day); f.set[i] = i < s.Count ? Clock(s[i], day) : double.NaN; }
             return f;
         }
         /// <summary>The curves of one day, or null when the forecast does not reach it.</summary>
@@ -159,7 +161,11 @@ namespace PixelWeather
             Sky[] sky = new Sky[codes.Length];
             for (int i = 0; i < sky.Length; i++) sky[i] = Day.FromCode(0, codes[i]).Condition;
             double[] sun = new double[rise.Length * 2];
-            for (int i = 0; i < rise.Length; i++) { sun[i * 2] = i * 24 + rise[i]; sun[i * 2 + 1] = i * 24 + set[i]; }
+            for (int i = 0; i < rise.Length; i++)
+            {
+                bool none = Day.StaysDown(rise[i], set[i]) || Day.StaysUp(rise[i], set[i]);
+                sun[i * 2] = none ? double.NaN : i * 24 + rise[i]; sun[i * 2 + 1] = none ? double.NaN : i * 24 + set[i];
+            }
             int n = M.Clamp((int)hour, 0, temps.Length - 1), m = Math.Min(temps.Length - 1, n + 1);
             double k = M.Clamp01(hour - n);
             return Facts.Line(sky, hour, sun, As(M.Lerp(temps[n], temps[m], k), fahrenheit), As(M.Lerp(feels[n], feels[m], k), fahrenheit), fahrenheit, clock24, sunset);
