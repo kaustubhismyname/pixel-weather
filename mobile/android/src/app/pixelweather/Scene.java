@@ -290,6 +290,9 @@ final class Day
     public final HourEntry[] Hours;
     public final int Last, Bars;
     public final double Sunrise, Sunset;
+    /// <summary>When the sun really sets. The scene's own sunset leaves room for the night.</summary>
+    final double sets;
+    final boolean dark, bright;
     final Levels[] levels;
     double low, range;
     final Stop[] stops;
@@ -297,6 +300,11 @@ final class Day
 
     static final double SUNRISE = 6, SUNSET = 20 + 2 / 60.0;
     static final double[] Solid = { 0, SUNRISE, SUNSET, 24 };
+    // Near the poles the sun can stay away or stay up. From one midnight to the next the moon crosses the sky then, or the sun does.
+    static final double[] Even = { 0, 8, 16, 24 }, Dark = { 21, 21 + 7 / 3.0, 21 + 14 / 3.0, 28 }, Bright = { 7, 11, 15, 19 };
+    /// <summary>The forecast says that the sun stays away with a sunset at its sunrise, and that it stays up with one a whole day later.</summary>
+    public static boolean StaysDown(double sunrise, double sunset) { return sunset == sunrise; }
+    public static boolean StaysUp(double sunrise, double sunset) { return sunset - sunrise >= 24; }
 
     public Day(HourEntry[] hourly, double sunriseAt, double sunsetAt, boolean fahrenheit)
     {
@@ -307,6 +315,9 @@ final class Day
         double set = Double.isNaN(sunsetAt) ? SUNSET : sunsetAt;
         // In a northern June the sun sets after midnight.
         Sunset = M.Clamp(set < Sunrise ? set + 24 : set, Sunrise + 2, 23.5);
+        dark = StaysDown(sunriseAt, sunsetAt);
+        bright = StaysUp(sunriseAt, sunsetAt);
+        sets = dark || bright ? Double.NaN : set < sunriseAt ? Sunset : set;
         levels = new Levels[Hours.length];
         double hi = -Double.MAX_VALUE;
         low = Double.MAX_VALUE;
@@ -317,8 +328,8 @@ final class Day
             hi = Math.max(hi, Hours[i].Temp);
         }
         range = Math.max(fahrenheit ? 25.2 : 14, hi - low);
-        marksReal = new double[] { 0, Sunrise, Sunset, 24 };
-        marksSolar = Solid;
+        marksReal = dark || bright ? Even : new double[] { 0, Sunrise, Sunset, 24 };
+        marksSolar = dark ? Dark : bright ? Bright : Solid;
         stops = CreateStops();
     }
 
@@ -403,11 +414,12 @@ final class Day
     static final Inks SNOWY = new Inks("1a2c40 4b6d8c a9c4d3 fbf8ee cddae2", 0.8, 2.1, 1.1, 0.8, 0.12, 0.3, 0.3, 10, 2.2, 2.4, 0.3);
     static final Inks FOGGY = new Inks("22313a 5a757f b3c1bd f4f0df c8cfc8", 0.9, 2.2, 1.1, 0.7, 0.12, 0.4, 0.3, 12, 2.2, 2.4, 0.3);
 
-    static List<Stop> Cover(List<Stop> stops, double from, double to, List<Stop> add)
+    /// <summary>Lays other inks over some hours. Midnight stays night, unless the sun is up then too.</summary>
+    List<Stop> Cover(List<Stop> stops, double from, double to, List<Stop> add)
     {
         List<Stop> o = new ArrayList<Stop>();
-        for (Stop s : stops) if (s.H < from || s.H > to || s.H == 0 || s.H == 24) o.add(s);
-        for (Stop s : add) if (s.H > 0.1 && s.H < 23.9) o.add(s);
+        for (Stop s : stops) if (s.H < from || s.H > to || (!bright && (s.H == 0 || s.H == 24))) o.add(s);
+        for (Stop s : add) if (bright || (s.H > 0.1 && s.H < 23.9)) o.add(s);
         return o;
     }
     boolean ByDay(double h) { double s = Solar(h); return s > 6.6 && s < 19.6; }
@@ -431,7 +443,8 @@ final class Day
     Stop[] CreateStops()
     {
         List<Stop> all = new ArrayList<Stop>();
-        for (Stop c : ClearDay)
+        if (dark) { all.add(ClearDay[0]); all.add(ClearDay[ClearDay.length - 1]); }
+        else for (Stop c : ClearDay)
         {
             double h = Clock(c.H), H = Solar(h);
             // No pink sky under a storm.
@@ -533,10 +546,10 @@ final class Day
             case Cloudy: return "Cloudy";
             case Wind: return "Windy";
         }
-        if (h <= Sunset && h > Sunset - 1.6) return "Sunset " + TimeLabel(Sunset, clock24);
+        if (h <= sets && h > sets - 1.6) return "Sunset " + TimeLabel(sets, clock24);
         if (c == Sky.PartlyCloudy) return "Partly cloudy";
         if (Light.NightAt(Solar(h)) > 0.55) return "Clear night";
-        return h < Sunrise || h > Sunset ? "Clear" : "Sunny";
+        return !bright && (h < Sunrise || h > Sunset) ? "Clear" : "Sunny";
     }
     /// <summary>A WMO weather code as a condition and how strong it is.</summary>
     public static HourEntry FromCode(double temp, int code)

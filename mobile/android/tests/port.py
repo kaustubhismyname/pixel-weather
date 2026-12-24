@@ -18,7 +18,7 @@ def common(s):
     s = re.sub(r'^( *)unchecked$', '', s, flags=re.M)
     s = s.replace('.Length', '.length').replace('params ', '')
     s = re.sub(r'Array\.Copy\((\w+), (\w+), (\w+)\.length\)', r'System.arraycopy(\1, 0, \2, 0, \3.length)', s)
-    s = s.replace('double.IsNaN', 'Double.isNaN').replace('double.MinValue', '-Double.MAX_VALUE').replace('double.MaxValue', 'Double.MAX_VALUE').replace('long.MinValue', 'Long.MIN_VALUE')
+    s = s.replace('double.IsNaN', 'Double.isNaN').replace('double.NaN', 'Double.NaN').replace('double.MinValue', '-Double.MAX_VALUE').replace('double.MaxValue', 'Double.MAX_VALUE').replace('long.MinValue', 'Long.MIN_VALUE')
     s = re.sub(r'case Sky\.', 'case ', s)
     return s
 def swap(s, pairs):

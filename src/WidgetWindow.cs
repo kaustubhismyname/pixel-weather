@@ -21,8 +21,8 @@ namespace PixelWeather
         /// <summary>The wallpaper's colours, which the day wears, and what they were read from.</summary>
         Tint tint, dayTint; string wall = ""; double wallAt;
 
-        Forecast forecast; string trouble; bool fetching; int fetchNo, misses; double fetchAt;
-        volatile Forecast arrived; volatile int arrivedNo;
+        Forecast forecast; string trouble; bool fetching; volatile int fetchNo; int misses; double fetchAt;
+        volatile Forecast arrived; volatile int arrivedNo; readonly object answers = new object();
         Day day; Forecast dayOf; DateTime dayDate; bool dayUnit;
 
         // The hour glides on a damped spring, as in the original.
@@ -122,17 +122,23 @@ namespace PixelWeather
             string key = CacheKey(), path = set.CachePath;
             Thread t = new Thread(delegate()
             {
-                Forecast f = null;
+                Forecast f = null; string json = null;
                 try
                 {
-                    string json = Forecast.Fetch(lat, lon);
+                    json = Forecast.Fetch(lat, lon);
                     f = Forecast.Read(json, DateTime.UtcNow);
-                    try { File.WriteAllText(path, key + "\n" + json); }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
                 }
                 catch (Exception e) { if (!(e is IOException)) Program.Log(e); }
-                arrived = f; arrivedNo = no;
+                lock (answers)
+                {
+                    // Late, for the city before this one: it must not take the place of the right answer.
+                    if (no != fetchNo) return;
+                    if (f != null)
+                        try { File.WriteAllText(path, key + "\n" + json); }
+                        catch (IOException) { }
+                        catch (UnauthorizedAccessException) { }
+                    arrived = f; arrivedNo = no;
+                }
                 Wake();
             }, 256 * 1024);
             t.IsBackground = true;
@@ -140,7 +146,7 @@ namespace PixelWeather
         }
         void Arrived()
         {
-            if (arrivedNo != fetchNo) return; // an answer for the city before this one
+            if (!fetching || arrivedNo != fetchNo) return; // an answer for the city before this one
             fetching = false;
             if (arrived != null)
             {

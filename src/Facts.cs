@@ -20,7 +20,8 @@ namespace PixelWeather
 
         /// <summary>
         /// `sky` runs by the hour from the first midnight and `hour` counts along it; `sun` holds sunrise, sunset, sunrise ... on the same count.
-        /// In order: what falls, fog, the sun within two hours, how it feels, the next sunrise or sunset. `sunset`: that one is already said.
+        /// Where the sun does not rise or set they are NaN. In order: what falls, fog, the sun within two hours, how it feels, the next
+        /// sunrise or sunset within a day. `sunset`: that one is already said.
         /// </summary>
         public static string Line(Sky[] sky, double hour, double[] sun, double temp, double feels, bool fahrenheit, bool clock24, bool sunset)
         {
@@ -35,7 +36,7 @@ namespace PixelWeather
             for (int i = 0; i < sun.Length; i++)
                 if (sun[i] > hour)
                 {
-                    if (i % 2 == 1 && sunset) break;
+                    if ((i % 2 == 1 && sunset) || sun[i] - hour > 24) break;
                     next = (i % 2 == 0 ? "Sunrise " : "Sunset ") + Day.TimeLabel(sun[i] % 24, clock24).Replace(" am", "").Replace(" pm", "");
                     wait = sun[i] - hour;
                     break;

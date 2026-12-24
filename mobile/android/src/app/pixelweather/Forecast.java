@@ -6,6 +6,7 @@ import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.time.LocalDate;
 import java.util.*;
 import org.json.*;
 
@@ -22,9 +23,10 @@ final class Forecast {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("widget", Context.MODE_PRIVATE); }
 
-    private static double clock(String s) {
+    /** The hours from the midnight of `day`, in days since 1970. A sun that sets after the next one gives more than 24. */
+    private static double clock(String s, long day) {
         int q = s.indexOf('T');
-        return q < 0 ? Double.NaN : Integer.parseInt(s.substring(q + 1, q + 3)) + Integer.parseInt(s.substring(q + 4, q + 6)) / 60.0;
+        return q < 0 ? Double.NaN : (LocalDate.parse(s.substring(0, q)).toEpochDay() - day) * 24 + Integer.parseInt(s.substring(q + 1, q + 3)) + Integer.parseInt(s.substring(q + 4, q + 6)) / 60.0;
     }
     static Forecast read(String json) throws JSONException {
         JSONObject all = new JSONObject(json), hourly = all.getJSONObject("hourly"), daily = all.getJSONObject("daily");
@@ -50,7 +52,7 @@ final class Forecast {
         if (q != null) { f.feels = new double[t.length()]; for (int i = 0; i < f.feels.length; i++) f.feels[i] = q.optDouble(i); }
         f.rise = new double[r.length()];
         f.set = new double[r.length()];
-        for (int i = 0; i < r.length(); i++) { f.rise[i] = clock(r.optString(i)); f.set[i] = clock(s.optString(i)); }
+        for (int i = 0; i < r.length(); i++) { f.rise[i] = clock(r.optString(i), f.start + i); f.set[i] = clock(s.optString(i), f.start + i); }
         return f;
     }
     /** The curves of the day that `local` (milliseconds in the place's own time) lies in, or null past the forecast's end. */
@@ -77,7 +79,11 @@ final class Forecast {
         Sky[] sky = new Sky[codes.length];
         for (int i = 0; i < sky.length; i++) sky[i] = Day.FromCode(0, codes[i]).Condition;
         double[] sun = new double[rise.length * 2];
-        for (int i = 0; i < rise.length; i++) { sun[i * 2] = i * 24 + rise[i]; sun[i * 2 + 1] = i * 24 + set[i]; }
+        for (int i = 0; i < rise.length; i++) {
+            boolean none = Day.StaysDown(rise[i], set[i]) || Day.StaysUp(rise[i], set[i]);
+            sun[i * 2] = none ? Double.NaN : i * 24 + rise[i];
+            sun[i * 2 + 1] = none ? Double.NaN : i * 24 + set[i];
+        }
         int i = Math.min(temps.length - 1, (int) hour), j = Math.min(temps.length - 1, i + 1);
         double k = hour - i;
         return Facts.line(sky, hour, sun, as(M.Lerp(temps[i], temps[j], k), fahrenheit), feels == null ? Double.NaN : as(M.Lerp(feels[i], feels[j], k), fahrenheit), fahrenheit, clock24, sunset);

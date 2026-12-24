@@ -16,7 +16,7 @@ final class Facts {
 
     /**
      * `sky` runs by the hour from the first midnight and `hour` counts along it. `sun` holds sunrise, sunset, sunrise ... on the same count.
-     * `sunset` is true when the sunset already stands under the temperature. In order: what falls, fog, the sun within two hours, how it feels, the next sunrise or sunset.
+     * Where the sun does not rise or set they are NaN. `sunset` is true when the sunset already stands under the temperature. In order: what falls, fog, the sun within two hours, how it feels, the next sunrise or sunset within a day.
      */
     static String line(Sky[] sky, double hour, double[] sun, double temp, double feels, boolean fahrenheit, boolean clock24, boolean sunset) {
         int now = Math.min(sky.length - 1, M.Round(hour)), end = Math.min(sky.length - 1, now + 12);
@@ -29,7 +29,7 @@ final class Facts {
         double wait = 99;
         for (int i = 0; i < sun.length; i++)
             if (sun[i] > hour) {
-                if (i % 2 == 1 && sunset) break;
+                if ((i % 2 == 1 && sunset) || sun[i] - hour > 24) break;
                 next = (i % 2 == 0 ? "Sunrise " : "Sunset ") + Day.TimeLabel(sun[i] % 24, clock24).replace(" am", "").replace(" pm", "");
                 wait = sun[i] - hour;
                 break;
