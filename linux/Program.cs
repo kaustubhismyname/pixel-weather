@@ -6,7 +6,7 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Pixel Weather")]
 [assembly: AssemblyProduct("Pixel Weather")]
-[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyVersion(PixelWeather.Update.VERSION + ".0")]
 
 namespace PixelWeather
 {
@@ -38,8 +38,9 @@ namespace PixelWeather
                 case "--menu": return Dialogs.Menu(args);
                 case "--city": return Dialogs.City(args[1], args[2] == "1");
                 case "--about": return Dialogs.About(args[1]);
+                case "--open": return Dialogs.Browse(args[1]);
                 case "--wallpaper": return Wallpaper.Answer(args);
-                case "--help": Console.WriteLine("Pixel Weather 1.0.2\n  PixelWeather                  shows the widget; right-click it for its menu\n  PixelWeather --data FOLDER    the same, with its settings in another folder"); return 0;
+                case "--help": Console.WriteLine("Pixel Weather " + Update.VERSION + "\n  PixelWeather                  shows the widget; right-click it for its menu\n  PixelWeather --data FOLDER    the same, with its settings in another folder"); return 0;
             }
             string folder = args.Length == 2 && args[0] == "--data" ? Path.GetFullPath(args[1]) : null;
             if (!X.Open()) { Console.Error.WriteLine("Pixel Weather needs a desktop: there is no X display (or XWayland) here."); return 1; }

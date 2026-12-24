@@ -132,6 +132,21 @@ namespace PixelWeather
             bool top = (set.OnTop && !fullScreen) || raised;
             if (!Native.SetWindowPos(Handle, top ? TOPMOST : Perch(), 0, 0, 0, 0, SWP_QUIET) && !top)
                 Native.SetWindowPos(Handle, BOTTOM, 0, 0, 0, 0, SWP_QUIET);
+            if (top || !Sunk()) return;
+            // While another program has the focus, Windows may refuse the first place below the windows that are
+            // always on top. By way of being one of them for a moment it is always given.
+            rising = true;
+            Native.SetWindowPos(Handle, TOPMOST, 0, 0, 0, 0, SWP_QUIET);
+            rising = false;
+            Native.SetWindowPos(Handle, Perch(), 0, 0, 0, 0, SWP_QUIET);
+        }
+        bool rising;
+        /// <summary>Whether the desktop is still above it.</summary>
+        bool Sunk()
+        {
+            IntPtr w = Handle;
+            for (int guard = 0; guard < 5000 && (w = Native.GetWindow(w, 3)) != IntPtr.Zero; guard++) if (IsDesktopHere(w)) return true;
+            return false;
         }
         /// <summary>
         /// The place right above the desktop, as what to be put behind. The bottom is not enough: on some PCs, such as
@@ -196,10 +211,12 @@ namespace PixelWeather
             Native.POINT p = Pointer();
             IntPtr m = Native.CreatePopupMenu(), size = Native.CreatePopupMenu();
             bool starts = Settings.StartsItself;
-            Native.AppendMenu(m, SUB, size, "&Size");
             foreach (Entry e in Entries(starts))
+            {
+                if (e.Id == 100) Native.AppendMenu(m, SUB, size, "&Size");
                 if (e.Text == null) Native.AppendMenu(m, LINE, IntPtr.Zero, null);
                 else Native.AppendMenu(e.Id >= 100 ? size : m, (e.On ? CHECK : 0) | (e.Grey ? GREY : 0), (IntPtr)e.Id, e.Text);
+            }
             Native.SetForegroundWindow(Handle);
             menuOpen = true;
             int id = Native.TrackPopupMenuEx(m, 0x100 | 0x2, p.X, p.Y, Handle, IntPtr.Zero);
@@ -208,6 +225,11 @@ namespace PixelWeather
             Do(id, starts);
         }
         static void About(string text) { MessageBox.Show(text, "Pixel Weather", MessageBoxButtons.OK); }
+        static void Browse(string page)
+        {
+            try { using (System.Diagnostics.Process.Start(page)) { } }
+            catch (System.ComponentModel.Win32Exception) { About("The new version is here:\n" + page); }
+        }
         bool asking;
         public void ChooseCity()
         {
@@ -239,7 +261,7 @@ namespace PixelWeather
                 case 0x215: Up(); return;
                 case 0x205: Menu(); return;
                 case 0x46: // it stays on the desktop, whoever clicks it
-                    if (!set.OnTop && !raised)
+                    if (!set.OnTop && !raised && !rising)
                     {
                         Native.WINDOWPOS* p = (Native.WINDOWPOS*)m.LParam;
                         p->After = Perch();

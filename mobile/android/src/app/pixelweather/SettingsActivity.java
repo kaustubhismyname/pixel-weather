@@ -16,9 +16,11 @@ public final class SettingsActivity extends Activity {
     private ImageView card;
     private EditText city;
     private TextView note;
+    private Button update;
     private LinearLayout found;
     private int widget = AppWidgetManager.INVALID_APPWIDGET_ID;
     private int asked;
+    private boolean asking;
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -34,6 +36,14 @@ public final class SettingsActivity extends Activity {
         card = new ImageView(this);
         card.setAdjustViewBounds(true);
         all.addView(card, -1, -2);
+
+        update = new Button(this);
+        update.setVisibility(View.GONE);
+        update.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Updates.PAGE))); }
+            catch (ActivityNotFoundException e) { note.setText("The new version is here: " + Updates.PAGE); }
+        });
+        all.addView(update, -1, -2);
 
         LinearLayout row = new LinearLayout(this);
         city = new EditText(this);
@@ -86,6 +96,13 @@ public final class SettingsActivity extends Activity {
         moves.setChecked(p.getBoolean("moves", true));
         moves.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("moves", on).apply(); redraw(); });
         all.addView(moves, -1, -2);
+        Switch news = new Switch(this);
+        news.setText("Check for updates");
+        news.setTextSize(16);
+        news.setPadding(dp(4), dp(12), dp(4), dp(12));
+        news.setChecked(Updates.on(this));
+        news.setOnCheckedChangeListener((v, on) -> { p.edit().putBoolean("updates", on).remove("checked").apply(); updates(); });
+        all.addView(news, -1, -2);
         Button add = new Button(this);
         if (widget != AppWidgetManager.INVALID_APPWIDGET_ID) {
             add.setText("Done");
@@ -108,7 +125,22 @@ public final class SettingsActivity extends Activity {
         s.addView(all);
         setContentView(s);
     }
-    @Override protected void onResume() { super.onResume(); redraw(); }
+    @Override protected void onResume() { super.onResume(); redraw(); updates(); }
+
+    private void updates() {
+        String v = Updates.waiting(this);
+        update.setText("Update available: " + v);
+        update.setVisibility(v == null ? View.GONE : View.VISIBLE);
+        if (asking || !Updates.due(this)) return;
+        asking = true;
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            boolean told = false;
+            try { Updates.ask(app); told = true; } catch (Exception e) { android.util.Log.w("PixelWeather", "Updates: " + e); }
+            boolean ok = told;
+            runOnUiThread(() -> { asking = false; if (ok && !Updates.due(this)) updates(); });
+        }).start();
+    }
 
     private void redraw() {
         Context app = getApplicationContext();

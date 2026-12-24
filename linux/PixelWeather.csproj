@@ -24,7 +24,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="../src/Scene.cs;../src/Overlay.cs;../src/Facts.cs;../src/Weather.cs;../src/Settings.cs;../src/Presenter.cs;../src/WidgetWindow.cs" />
+    <Compile Include="../src/Scene.cs;../src/Overlay.cs;../src/Facts.cs;../src/Weather.cs;../src/Settings.cs;../src/Update.cs;../src/Presenter.cs;../src/WidgetWindow.cs" />
     <EmbeddedResource Include="../assets/HedvigLettersSans-Regular.ttf" LogicalName="font.ttf" />
     <EmbeddedResource Include="../assets/icon.ico" LogicalName="icon.ico" />
     <LinkerArg Include="$(OlderObject)" />

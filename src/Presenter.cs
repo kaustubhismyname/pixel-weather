@@ -17,10 +17,10 @@ namespace PixelWeather
     /// <summary>What the words on the card say.</summary>
     struct Words
     {
-        public string Name, Line, Hour, Range, Date, Fact, Half, Big; public double HourCell; public bool Clock24, Axis; public double NameWidth;
+        public string Name, Line, Hour, Range, Date, Fact, Half, Big; public double HourCell; public bool Clock24, Axis, Dot; public double NameWidth;
         public bool Same(Words o)
         {
-            return Name == o.Name && Line == o.Line && Hour == o.Hour && HourCell == o.HourCell && Clock24 == o.Clock24 && Axis == o.Axis && NameWidth == o.NameWidth
+            return Name == o.Name && Line == o.Line && Hour == o.Hour && HourCell == o.HourCell && Clock24 == o.Clock24 && Axis == o.Axis && Dot == o.Dot && NameWidth == o.NameWidth
                 && Range == o.Range && Date == o.Date && Fact == o.Fact && Half == o.Half && Big == o.Big;
         }
     }
@@ -49,7 +49,7 @@ namespace PixelWeather
         bool all = true;
 
         Words words;
-        readonly Label[] labels = new Label[12];
+        readonly Label[] labels = new Label[13];
         int[] ink = new int[4]; int skyInk;
         public static int HeightFor(int cardW) { return M.Round(cardW * (double)CH / CW); }
         public static int MarginFor(int cardW) { return (int)Math.Ceiling(REACH * (double)cardW / CW); }
@@ -372,6 +372,7 @@ namespace PixelWeather
             // The day's range belongs to the number above it.
             Set(7, words.Range, line, CardW / 2, 3, true, true);
             Place(7, right, top + big * 0.93, line * 1.3, 1);
+            Spot(12, words.Dot);
             // On the dark ground, clear of the picture: the date to the left, what matters now to the right.
             double ground = CardH * 0.76 + base18 - 0.66 * hour;
             Set(8, words.Date, line, CardW * 3 / 5, 3, false);
@@ -386,6 +387,21 @@ namespace PixelWeather
             }
         }
         const int PAD = 6;
+        /// <summary>The small dot in the corner: there is a newer version.</summary>
+        void Spot(int n, bool on)
+        {
+            labels[n] = null;
+            if (!on) return;
+            double r = Math.Max(2.5, CardW * 0.008), at = CardW * 0.045;
+            Label l = new Label();
+            l.Ink = 3; l.W = l.H = 2 * ((int)Math.Ceiling(r) + PAD);
+            l.X = M.Round(CardW - at - l.W / 2.0); l.Y = M.Round(at - l.H / 2.0);
+            l.Cover = new byte[l.W * l.H];
+            for (int y = 0; y < l.H; y++)
+                for (int x = 0; x < l.W; x++) l.Cover[y * l.W + x] = (byte)M.Round(255 * M.Clamp01(r + 0.5 - M.Hypot(x + 0.5 - l.W / 2.0, y + 0.5 - l.H / 2.0)));
+            l.Halo = MakeHalo(l.Cover, l.W, l.H, Math.Max(1, M.Round(r * 0.5)), 4);
+            labels[n] = l;
+        }
         void Place(int n, double x, double y, double lineHeight, double anchor)
         {
             Label l = labels[n];

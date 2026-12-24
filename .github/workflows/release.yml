@@ -1,0 +1,152 @@
+# Builds the three downloads by itself.
+# Every night, if anything changed: a test version under the "nightly" tag, marked as a pre-release.
+# On a tag such as v1.0.3: the finished release, with the notes in docs/release-notes.md.
+# The APK needs two secrets, ANDROID_KEYSTORE (signing/release.jks in base64) and ANDROID_KEYSTORE_PASSWORD.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '47 20 * * *' # 2:17 am in India
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref_type }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      kind: ${{ steps.plan.outputs.kind }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: |
+          version=$(grep -oP 'VERSION = "\K[0-9.]+' src/Update.cs)
+          phone=$(grep -oP 'versionName="\K[0-9.]+' mobile/android/AndroidManifest.xml)
+          [ "$version" = "$phone" ] || { echo "::error::src/Update.cs says $version, AndroidManifest.xml says $phone"; exit 1; }
+          go=true; kind=nightly
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            kind=release
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but the version is $version"; exit 1; }
+            head -1 docs/release-notes.md | tr -d '\r' | grep -qxF "# Pixel Weather $version" || { echo "::error::docs/release-notes.md is not about $version"; exit 1; }
+          elif [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(git rev-parse -q --verify 'refs/tags/nightly^{commit}')" = "$GITHUB_SHA" ]; then
+            go=false; echo "Nothing changed since the last nightly version." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '%s\n' "go=$go" "kind=$kind" "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Facts
+        shell: powershell
+        run: |
+          .\tests\build.ps1
+          .\bin\FactsTest.exe
+          if ($LASTEXITCODE) { throw 'Facts' }
+      - name: Build and package
+        shell: powershell
+        run: .\package.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/PixelWeather.zip
+          if-no-files-found: error
+
+  linux:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y gcc zlib1g-dev
+      - name: Build and package
+        run: bash linux/package.sh
+      - name: Facts
+        run: bash linux/build.sh tests && bin/linux/Tests facts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/PixelWeather-linux.tar.gz
+          if-no-files-found: error
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build and sign
+        shell: powershell
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KIND: ${{ needs.plan.outputs.kind }}
+        run: |
+          $signed = $env:KEY -and $env:PASSWORD
+          # A finished release is never published without its APK; a nightly one may be.
+          if (-not $signed -and $env:KIND -eq 'release') { throw 'The secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are not set' }
+          $env:PIXELWEATHER_SDK = $env:ANDROID_HOME
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" 'build-tools;34.0.0' 'platforms;android-34' | Select-Object -Last 1
+          if ($LASTEXITCODE) { throw 'sdkmanager' }
+          $dir = "$PWD\mobile\android\signing"
+          if ($signed) {
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            [IO.File]::WriteAllBytes("$dir\release.jks", [Convert]::FromBase64String($env:KEY.Trim()))
+            [IO.File]::WriteAllText("$dir\password.txt", $env:PASSWORD.Trim())
+          }
+          Remove-Item Env:KEY, Env:PASSWORD -ErrorAction SilentlyContinue
+          if (-not $signed) { $env:PIXELWEATHER_UNSIGNED = '1' }
+          .\mobile\android\build.ps1
+          if (-not $signed) { '::warning::No APK: the signing secrets are not set. The code was built, but not signed.' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: mobile/android/build/PixelWeather.apk
+          if-no-files-found: ${{ needs.plan.outputs.kind == 'release' && 'error' || 'ignore' }}
+
+  publish:
+    needs: [plan, windows, linux, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the release
+        if: needs.plan.outputs.kind == 'release'
+        run: |
+          tail -n +3 docs/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --latest --title "Pixel Weather $VERSION" --notes-file notes.md
+      - name: Publish the nightly version
+        if: needs.plan.outputs.kind == 'nightly'
+        run: |
+          {
+            echo "**For trying out, not for everyday use.** Built by itself from the newest code ($(git rev-parse --short HEAD), $(date -u '+%-d %B %Y'))."
+            echo
+            echo "It calls itself $VERSION, and is not announced in the widget. The finished version is [here](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
+            [ -f out/PixelWeather.apk ] || printf '\nThis one has no Android app.\n'
+          } > notes.md
+          if gh release view nightly >/dev/null 2>&1; then gh release delete nightly --cleanup-tag --yes; sleep 5; fi
+          gh release create nightly out/* --target "$GITHUB_SHA" --prerelease --latest=false --title "Nightly version" --notes-file notes.md

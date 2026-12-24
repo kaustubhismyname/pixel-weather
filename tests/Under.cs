@@ -19,7 +19,18 @@ static class Under {
   static void Wait(int ms) { Stopwatch t = Stopwatch.StartNew(); while (t.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(5); } }
   static bool Over(IntPtr a, IntPtr b) { for (IntPtr h = b; (h = GetWindow(h, 3)) != IntPtr.Zero;) if (h == a) return true; return false; }
   static void Front(IntPtr h) { keybd_event(0x88, 0, 0, IntPtr.Zero); keybd_event(0x88, 0, 2, IntPtr.Zero); SetForegroundWindow(h); }
-  static void Check(string what, bool ok) { if (!ok) wrong++; Console.WriteLine((ok ? "ok    " : "WRONG ") + what); }
+  [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n); [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int f, int ms, out IntPtr z);
+  static string Name(IntPtr h) { StringBuilder s = new StringBuilder(99); GetClassName(h, s, 99); return (h == widget ? "WIDGET" : s.ToString()) + ((GetWindowLong(h, -20) & 8) != 0 ? "+" : "") + (IsWindowVisible(h) ? "" : "-"); }
+  /// <summary>On a fault: who has the focus, and the windows around the widget from the top down ("+" always on top, "-" unseen).</summary>
+  static void Check(string what, bool ok) {
+    if (!ok) wrong++; Console.WriteLine((ok ? "ok    " : "WRONG ") + what); if (ok) return;
+    IntPtr h = widget; for (int i = 0; i < 7 && GetWindow(h, 3) != IntPtr.Zero; i++) h = GetWindow(h, 3);
+    string o = "      front " + Name(GetForegroundWindow()) + "; order"; for (int i = 0; i < 10 && h != IntPtr.Zero; i++, h = GetWindow(h, 2)) o += " " + Name(h);
+    IntPtr z; Stopwatch t = Stopwatch.StartNew(); bool alive = SendMessageTimeout(widget, 0, IntPtr.Zero, IntPtr.Zero, 0, 8000, out z) != IntPtr.Zero; o += "; answers " + alive + " after " + t.ElapsedMilliseconds + " ms";
+    h = widget; int up = 0; string over = ""; while ((h = GetWindow(h, 3)) != IntPtr.Zero && up++ < 3000) if (Name(h).StartsWith("WorkerW")) { over += " desktop " + up + " above, under " + Name(GetWindow(h, 3)); R q; GetWindowRect(h, out q); R c; GetWindowRect(widget, out c); over += " at " + q.L + "," + q.T + " (widget " + c.L + "," + c.T + ")"; }
+    Console.WriteLine(o + ";" + over);
+  }
   [STAThread] static int Main(string[] a) {
     SetProcessDPIAware(); Process p = Process.Start(a[0], "/data \"" + a[1] + "\""); Proc proc = DefWindowProc; IntPtr old = GetForegroundWindow();
     try {

@@ -51,6 +51,20 @@ More about it in [mobile/android](mobile/android/README.md).
 
 <img src="docs/screenshot-android.png" width="320" alt="The widget on an Android phone">
 
+## Update
+
+Your city and settings stay in each case.
+
+- **Windows:** right-click the widget and choose *Exit*. Download [PixelWeather.zip](https://github.com/rishabh1057d/pixel-weather/releases/latest/download/PixelWeather.zip), unzip it, copy the new `PixelWeather.exe` over the old one, and start it.
+- **Linux:** right-click the widget and choose *Exit*. Download [PixelWeather-linux.tar.gz](https://github.com/rishabh1057d/pixel-weather/releases/latest/download/PixelWeather-linux.tar.gz), unpack it, copy the new `PixelWeather` over the old one, and start it.
+- **Android:** download [PixelWeather.apk](https://github.com/rishabh1057d/pixel-weather/releases/latest/download/PixelWeather.apk) on the phone and open it. Do not remove the old app first. The widget stays where it is.
+
+Put the new program in the same folder as the old one: the settings are kept beside it.
+
+**From 1.0.3 on, it tells you.** Once a day it asks GitHub for the number of the latest version. If there is a newer one, a small dot appears in the corner of the card and the right-click menu starts with *Update available*, which opens the download page. The Android app looks when you open it, and shows a button there. *Check for updates* turns this off. Versions 1.0 to 1.0.2 cannot tell you, so update those once by hand.
+
+[Nightly versions](https://github.com/rishabh1057d/pixel-weather/releases/tag/nightly) are built from the newest code, for trying out.
+
 ## Use on a PC
 
 - **Move it:** drag the picture.
@@ -77,7 +91,7 @@ It draws 12 frames a second (24 in rain), and nothing at all while other windows
 
 ## Privacy
 
-It sends the name you search for, and your city's position rounded to about a kilometre, to [Open-Meteo](https://open-meteo.com) for the forecast, once an hour. There is no account, no tracking and no other connection. The wallpaper is only looked at on your PC. Settings stay in the program's own folder, or on Linux in `~/.config/pixelweather` if that folder cannot be written to.
+It sends the name you search for, and your city's position rounded to about a kilometre, to [Open-Meteo](https://open-meteo.com) for the forecast, once an hour. Once a day it asks GitHub for the number of the latest version, which *Check for updates* turns off. There is no account, no tracking and no other connection. The wallpaper is only looked at on your PC. Settings stay in the program's own folder, or on Linux in `~/.config/pixelweather` if that folder cannot be written to.
 
 ## Build it yourself
 

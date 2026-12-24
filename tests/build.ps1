@@ -8,7 +8,7 @@ $font='-resource:assets\HedvigLettersSans-Regular.ttf,font.ttf'; $draw='src\Scen
 & $csc -nologo -optimize+ -unsafe -nowarn:649 $font -out:bin\Walls.exe @draw tests\Walls.cs
 & $csc -nologo -optimize+ -out:bin\Net.exe src\Scene.cs src\Weather.cs src\Http.cs src\Facts.cs tests\Net.cs
 & $csc -nologo -optimize+ -out:bin\MakeIcon.exe src\Scene.cs tests\MakeIcon.cs
-& $csc -nologo -optimize+ -nowarn:649 -out:bin\FactsTest.exe src\Scene.cs src\Weather.cs src\Http.cs src\Facts.cs tests\FactsTest.cs
+& $csc -nologo -optimize+ -nowarn:649 -out:bin\FactsTest.exe src\Scene.cs src\Weather.cs src\Http.cs src\Facts.cs src\Update.cs tests\FactsTest.cs
 & $csc -nologo -optimize+ -unsafe $font -out:bin\Letters.exe src\Lettering.cs tests\Letters.cs
 & $csc -nologo -optimize+ -unsafe -nowarn:649 $font -out:bin\Cards.exe @draw tests\Cards.cs
 & $csc -nologo -out:bin\Under.exe -r:System.Windows.Forms.dll tests\Under.cs

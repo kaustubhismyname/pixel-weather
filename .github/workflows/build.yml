@@ -48,5 +48,5 @@ jobs:
       - name: Facts
         working-directory: mobile/android
         run: |
-          javac -d "$RUNNER_TEMP/facts" src/app/pixelweather/Scene.java src/app/pixelweather/Facts.java tests/FactsTest.java
+          javac -d "$RUNNER_TEMP/facts" src/app/pixelweather/Scene.java src/app/pixelweather/Facts.java src/app/pixelweather/Version.java tests/FactsTest.java
           java -cp "$RUNNER_TEMP/facts" app.pixelweather.FactsTest

@@ -146,6 +146,7 @@ namespace PixelWeather
         }
         void Arrived()
         {
+            Told();
             if (!fetching || arrivedNo != fetchNo) return; // an answer for the city before this one
             fetching = false;
             if (arrived != null)
@@ -159,6 +160,38 @@ namespace PixelWeather
                 fetchAt = Now + (misses < 3 ? 60000 : misses < 6 ? 300000 : 900000);
                 trouble = "No connection. Trying again soon.";
             }
+            wordsStale = true;
+            Frame(true);
+        }
+
+        // ---- a newer version ----
+        bool asks; double askAt = 60000; volatile string told;
+        bool Outdated { get { return set.Updates && Update.Newer(set.Latest, Update.VERSION); } }
+        /// <summary>Once a day; after a failure, again in an hour.</summary>
+        void AskVersion()
+        {
+            if (asks || !set.Updates || Now < askAt || Math.Abs(Update.Clock - set.Checked) < Update.DAY) return;
+            asks = true; told = null;
+            Thread t = new Thread(delegate()
+            {
+                string v = null;
+                try { v = Update.Ask(); }
+                catch (Exception e) { if (!(e is IOException)) Program.Log(e); }
+                told = v ?? "";
+                Wake();
+            }, 256 * 1024);
+            t.IsBackground = true;
+            t.Start();
+        }
+        void Told()
+        {
+            string v = told;
+            if (!asks || v == null) return;
+            asks = false; told = null;
+            askAt = Now + 3600000;
+            if (v.Length == 0 || !set.Updates) return;
+            set.Latest = v; set.Checked = Update.Clock;
+            set.Save();
             wordsStale = true;
             Frame(true);
         }
@@ -265,6 +298,7 @@ namespace PixelWeather
             saidHour = h; wordsStale = false;
             words.Name = set.City.Length > 0 ? set.City : "Pixel Weather";
             words.Axis = true;
+            words.Dot = Outdated;
             words.Clock24 = set.Clock24;
             words.Half = !set.BigTime || set.Clock24 ? null : hh < 12 ? "am" : "pm";
             words.Range = words.Date = words.Fact = null;
@@ -308,6 +342,7 @@ namespace PixelWeather
         {
             if (locked || displayOff || hold != Hold.None) return;
             if (Now > fetchAt && !fetching) Fetch();
+            AskVersion();
             if (Now > wallAt && ReadWallpaper()) Frame(true);
             bool under;
             covered = IsCovered(out under);
@@ -492,6 +527,7 @@ namespace PixelWeather
         List<Entry> Entries(bool starts)
         {
             List<Entry> m = new List<Entry>();
+            if (Outdated) { m.Add(new Entry(14, "&Update available: " + Update.Clean(set.Latest), false, false)); m.Add(new Entry(0, null, false, false)); }
             int largest = Largest(WorkArea(cardX, cardY, print.CardW, print.CardH));
             for (int i = 0; i < Sizes.Length; i++) m.Add(new Entry(100 + i, SizeNames[i] + "\t" + Sizes[i] + " px", print.CardW == Sizes[i], Sizes[i] > largest));
             m.Add(new Entry(1, "Big numbers: &temperature", !set.BigTime, false));
@@ -508,11 +544,12 @@ namespace PixelWeather
             m.Add(new Entry(13, "&Match my wallpaper", set.Match, false));
             m.Add(new Entry(10, Settings.START, starts, false));
             m.Add(new Entry(0, null, false, false));
+            m.Add(new Entry(15, "Check for up&dates", set.Updates, false));
             m.Add(new Entry(11, "A&bout", false, false));
             m.Add(new Entry(12, "E&xit", false, false));
             return m;
         }
-        const string ABOUT = "Pixel Weather for " + Settings.SYSTEM + " 1.0.2\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev).\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).";
+        const string ABOUT = "Pixel Weather for " + Settings.SYSTEM + " " + Update.VERSION + "\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev).\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).";
         void Do(int id, bool starts)
         {
             if (id >= 100 && id < 100 + Sizes.Length)
@@ -541,6 +578,11 @@ namespace PixelWeather
                 case 11:
                     About(ABOUT);
                     return;
+                case 14: Browse(Update.PAGE); return;
+                case 15:
+                    set.Updates = !set.Updates;
+                    if (set.Updates) { set.Checked = 0; askAt = 0; }
+                    break;
                 case 12: set.Save(); Quit(); return;
             }
             wordsStale = true;

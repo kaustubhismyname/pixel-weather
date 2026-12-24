@@ -107,15 +107,15 @@ namespace PixelWeather
             if (!Begin()) return 3;
             IntPtr menu = gtk_menu_new(), sizes = gtk_menu_new(), size = gtk_menu_item_new_with_mnemonic(Mark("&Size"));
             gtk_menu_item_set_submenu(size, sizes);
-            gtk_menu_shell_append(menu, size);
             for (int i = 3; i < args.Length; i++)
             {
                 int q = args[i].IndexOfAny(new char[] { '+', '-' });
                 int id = int.Parse(args[i].AsSpan(0, q), CultureInfo.InvariantCulture);
                 string text = Mark(args[i].Substring(q + 2)).Replace("\t", "   ");
                 IntPtr item;
+                if (id == 100) gtk_menu_shell_append(menu, size);
                 if (id == 0) item = gtk_separator_menu_item_new();
-                else if (id == 5 || id == 6 || id == 11 || id == 12) item = gtk_menu_item_new_with_mnemonic(text);
+                else if (id == 5 || id == 6 || id == 11 || id == 12 || id == 14) item = gtk_menu_item_new_with_mnemonic(text);
                 else { item = gtk_check_menu_item_new_with_mnemonic(text); gtk_check_menu_item_set_active(item, args[i][q] == '+' ? 1 : 0); }
                 if (args[i][q + 1] == 'g') gtk_widget_set_sensitive(item, 0);
                 if (id != 0) On(item, "activate", &Pick, id);
@@ -161,6 +161,13 @@ namespace PixelWeather
             return b;
         }
         [UnmanagedCallersOnly] static void Leave(IntPtr o, IntPtr data) { gtk_main_quit(); }
+        /// <summary>Opens a page in the browser, or says where it is when there is no way to.</summary>
+        public static int Browse(string page)
+        {
+            // The browser may stay open for long, so it is let go of at once.
+            IntPtr p = Native.popen("for o in xdg-open 'gio open'; do if command -v ${o%% *} >/dev/null; then ($o '" + page.Replace("'", "") + "' >/dev/null 2>&1 &); exit 0; fi; done; exit 1", "re");
+            return p != IntPtr.Zero && Native.pclose(p) == 0 ? 0 : About("The new version is here:\n" + page);
+        }
         public static int About(string text)
         {
             if (!Begin()) return 3;

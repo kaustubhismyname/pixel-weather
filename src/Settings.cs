@@ -11,7 +11,9 @@ namespace PixelWeather
     {
         public string City = "";
         public double Lat, Lon;
-        public bool Fahrenheit, Clock24, BigTime, OnTop, Locked, Animate = true, Match = true;
+        public bool Fahrenheit, Clock24, BigTime, OnTop, Locked, Animate = true, Match = true, Updates = true;
+        /// <summary>The latest version GitHub named, and when, in seconds since 1970.</summary>
+        public string Latest = ""; public double Checked;
         public int X = int.MinValue, Y, Size = 414;
         public readonly string Folder;
 
@@ -46,6 +48,9 @@ namespace PixelWeather
                     case "locked": Locked = n != 0; break;
                     case "animate": Animate = n != 0; break;
                     case "wallpaper": Match = n != 0; break;
+                    case "updates": Updates = n != 0; break;
+                    case "latest": Latest = v; break;
+                    case "checked": Checked = n; break;
                     case "x": X = (int)n; break;
                     case "y": Y = (int)n; break;
                     case "size": Size = M.Clamp((int)n, WidgetWindow.SMALLEST, 4000); break;
@@ -61,6 +66,7 @@ namespace PixelWeather
             s.AppendLine("lon=" + Lon.ToString("0.####", CultureInfo.InvariantCulture));
             s.AppendLine("fahrenheit=" + B(Fahrenheit)).AppendLine("clock24=" + B(Clock24)).AppendLine("bigtime=" + B(BigTime));
             s.AppendLine("ontop=" + B(OnTop)).AppendLine("locked=" + B(Locked)).AppendLine("animate=" + B(Animate)).AppendLine("wallpaper=" + B(Match));
+            s.AppendLine("updates=" + B(Updates)).AppendLine("latest=" + Latest).AppendLine("checked=" + Checked.ToString("0", CultureInfo.InvariantCulture));
             s.AppendLine("x=" + X).AppendLine("y=" + Y).AppendLine("size=" + Size);
             try { File.WriteAllText(FilePath, s.ToString(), new UTF8Encoding(false)); }
             catch (IOException) { }

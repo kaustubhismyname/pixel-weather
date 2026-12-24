@@ -10,11 +10,21 @@ The original source of the scene is not kept here. To compare with it, save the 
 - `Shots.cs` draws PNG files at several sizes and times one frame. `Net.cs` tries the city search and failures.
 - `behave-*.ps1` and `soak.ps1` drive a running widget and log its memory, CPU and GPU.
 - `Under.cs` imitates a PC whose desktop rises when it is clicked, and checks that the widget stays in view: `bin/Under.exe WIDGET.exe DATA-FOLDER`.
+- `update.ps1` checks the notice of a newer version in a running widget, and asks GitHub once. On Linux: `linux/tests/run.sh update 89`.
 - `MakeIcon.cs` draws the icon.
 
 `tests/build.ps1` builds them all.
 
 On every push and pull request, `.github/workflows/build.yml` builds the Windows and Linux programs, runs `FactsTest` in C# and Java, and checks that `port.py` still gives the Java that is kept here.
+
+## Releases
+
+`.github/workflows/release.yml` builds the three downloads on GitHub:
+
+- **Every night,** if anything changed, as a pre-release called `nightly`. *Run workflow* on the Actions page does it at once.
+- **On a tag:** set the version in `src/Update.cs` and `mobile/android/AndroidManifest.xml` (`versionCode` too), write `docs/release-notes.md`, and push a tag such as `v1.0.3`. It stops if these do not agree.
+
+The APK is signed with two repository secrets: `ANDROID_KEYSTORE` (`signing/release.jks` in base64) and `ANDROID_KEYSTORE_PASSWORD`. Without them a nightly version has no APK, and a release is not published.
 
 ## Linux
 

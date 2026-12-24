@@ -66,6 +66,14 @@ namespace PixelWeather
         Sun("The night ends tomorrow", "2026-01-14T00:00 2026-01-15T11:25 2026-01-16T11:10", "2026-01-14T00:00 2026-01-15T12:22 2026-01-16T12:37", "10|n|Clear night|", "12|n|Clear night|Sunrise 11:25");
         Sun("A quarter of an hour of sun", "2025-11-27T11:23 2025-11-28T00:00 2025-11-29T00:00", "2025-11-27T11:38 2025-11-28T00:00 2025-11-29T00:00", "9|n|Clear night|Sunrise 11:23", "11|-|Sunset 11:38|Sunrise 11:23");
         Sun("An ordinary day", "2026-03-20T06:10 2026-03-21T06:08 2026-03-22T06:06", "2026-03-20T18:20 2026-03-21T18:22 2026-03-22T18:24", "2|n|Clear night|Sunrise 06:10", "12|d|Sunny|Sunset 18:20", "18|d|Sunset 18:20|", "22|n|Clear night|Sunrise 06:08");
+        foreach (string v in new string[] { "1.0.3>1.0.2", "1.0.10>1.0.9", "1.1>1.0.9", "v2.0>1.9.9", "1.0.0.1>1.0" })
+        {
+            string[] p = v.Split('>');
+            if (!Update.Newer(p[0], p[1]) || Update.Newer(p[1], p[0])) { bad++; Console.WriteLine("Versions: " + v); }
+        }
+        if (Update.Newer("1.0", "1.0.0") || Update.Newer("v1.0.3", "1.0.3")) { bad++; Console.WriteLine("Versions: equal ones"); }
+        foreach (string v in new string[] { null, "", "nightly", "1", "1.0-beta", "1..2", "1.0.", "1.2.3.4.5", "123456.0", "v1.0 " })
+            if (Update.Clean(v) != null || Update.Newer(v, "0.1")) { bad++; Console.WriteLine("Versions: took " + v); }
             Console.WriteLine(bad == 0 ? "facts PASS" : "facts FAIL " + bad);
             return bad;
         }

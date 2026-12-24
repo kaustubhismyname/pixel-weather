@@ -19,8 +19,15 @@ Colours:  they follow your wallpaper (right-click to turn that off)
 Settings: right-click (12 or 24 hours, city, size and more)
 Lost it:  start PixelWeather.exe again
 
+UPDATE
+Right-click, choose Exit, copy the new PixelWeather.exe over the old one,
+and start it. Your city and settings stay. A small dot in the corner
+and a line in the right-click menu say when there is a newer version.
+
 REMOVE
 Right-click, turn off "Start with Windows", choose Exit, delete the folder.
 
-It only connects to Open-Meteo.com, for the city search and the forecast.
+It connects to Open-Meteo.com, for the city search and the forecast, and
+once a day to GitHub.com, for the number of the latest version
+(right-click, "Check for updates" turns that off).
 Credits: see NOTICE.txt.

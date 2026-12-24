@@ -89,7 +89,7 @@ final class Forecast {
         return Facts.line(sky, hour, sun, as(M.Lerp(temps[i], temps[j], k), fahrenheit), feels == null ? Double.NaN : as(M.Lerp(feels[i], feels[j], k), fahrenheit), fahrenheit, clock24, sunset);
     }
 
-    private static String get(String address) throws IOException {
+    static String get(String address) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);

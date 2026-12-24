@@ -45,6 +45,13 @@ final class FactsTest {
         line("Sunrise 7:12", c, 21, 13, Double.NaN, false, false);
         for (double h : new double[] { 0, 1, 12, 21, 23.9 }) { sun("polar night", 0, 0, h, true, "Clear night"); sun("midnight sun", 0, 24, h, false, "Sunny"); }
         sun("sunset after midnight", 2.95, 24 + 1 / 60.0, 22, false, "Sunny"); sun("sunset after midnight", 2.95, 24 + 1 / 60.0, 23, false, "Sunset 00:01");
+        for (String v : new String[] { "1.0.3>1.0.2", "1.0.10>1.0.9", "1.1>1.0.9", "v2.0>1.9.9", "1.0.0.1>1.0" }) {
+            String[] p = v.split(">");
+            if (!Version.newer(p[0], p[1]) || Version.newer(p[1], p[0])) { bad++; System.out.println("WRONG version " + v); }
+        }
+        if (Version.newer("1.0", "1.0.0") || Version.newer("v1.0.3", "1.0.3")) { bad++; System.out.println("WRONG equal versions"); }
+        for (String v : new String[] { null, "", "nightly", "1", "1.0-beta", "1..2", "1.0.", "1.2.3.4.5", "123456.0", "v1.0 " })
+            if (Version.clean(v) != null || Version.newer(v, "0.1")) { bad++; System.out.println("WRONG took version " + v); }
         System.out.println(bad == 0 ? "PASS" : "FAIL: " + bad); System.exit(bad);
     }
 }

@@ -10,6 +10,7 @@ A home screen widget: the time, the weather and the city over the moving picture
 - **Moon:** has its real phase. Where it stands in the sky is only for looks.
 - **Resize:** hold the widget and drag its edges. The pencil there changes the city.
 - **Tap:** opens the phone's alarms, or returns to now from another hour.
+- **Updates:** when opened, at most once a day, the app asks GitHub for the number of the latest version, and shows a button if there is a newer one. "Check for updates" turns it off.
 - **Movement:** can be switched off in the app. It rests while the widget is out of sight and while Battery Saver is on.
 
 ## How it moves
@@ -22,4 +23,4 @@ Measured on a moto g73 5G (Android 14): the lake moves 10 times a second, rain a
 
 `build.ps1` needs a JDK 17 and Google's command-line tools in `mobile/.sdk` (build-tools 34.0.0, platform android-34). `signing/` is made on the first build and is not in git. Keep a copy of it: without it, an update cannot be installed over an earlier version.
 
-`Facts.java` has a twin in `src/`: change both. `tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, `FactsTest.java` checks the moon and the line, `Moons.java` draws the moon to look at, and the scripts try the app on a phone over USB.
+`Facts.java` and `Version.java` have twins in `src/` (`Facts.cs`, `Update.cs`): change both. `tests/port.py` makes `Scene.java` and `Overlay.java` from the C# in `src/`; do not edit them by hand. `Golden.java` compares them with the original, `Seam.java` checks that the loops close, `FactsTest.java` checks the moon and the line, `Moons.java` draws the moon to look at, and the scripts try the app on a phone over USB.

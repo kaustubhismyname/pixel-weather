@@ -1,6 +1,7 @@
 # Builds build\PixelWeather.apk with Google's command-line tools alone, without Gradle or Android Studio.
 $ErrorActionPreference='Stop'; Set-Location $PSScriptRoot
-$sdk=(Resolve-Path ..\.sdk).Path; $bt="$sdk\build-tools\34.0.0"; $jar="$sdk\platforms\android-34\android.jar"
+# Google's tools: in ..\.sdk, or wherever PIXELWEATHER_SDK says.
+$sdk=if($env:PIXELWEATHER_SDK){ $env:PIXELWEATHER_SDK }else{ (Resolve-Path ..\.sdk).Path }; $bt="$sdk\build-tools\34.0.0"; $jar="$sdk\platforms\android-34\android.jar"
 if(-not $env:JAVA_HOME){ throw 'Set JAVA_HOME to a JDK 17' }
 $java="$($env:JAVA_HOME.TrimEnd('\'))\bin"
 function Step($what){ if($LASTEXITCODE){ throw "$what failed" } }
@@ -15,8 +16,10 @@ $src | Out-File "$b\sources.txt" -Encoding ascii
 & "$java\java.exe" -cp "$bt\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib $jar --output "$b\dex" "$b\classes.jar"; Step 'd8'
 Copy-Item "$b\base.apk" "$b\full.apk"; & "$java\jar.exe" uf "$b\full.apk" -C "$b\dex" classes.dex; Step 'adding the code'
 & "$bt\zipalign.exe" -f 4 "$b\full.apk" "$b\aligned.apk"; Step 'zipalign'
+if($env:PIXELWEATHER_UNSIGNED){ 'Built, but not signed: no APK'; return }
 # The key that says updates come from the same maker. Keep it: without it, friends have to uninstall first.
 if(-not (Test-Path signing\release.jks)){
+  if($env:CI){ throw 'The signing key is missing, and a build server must not make another' }
   New-Item -ItemType Directory -Force signing | Out-Null
   $bytes=New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   [IO.File]::WriteAllText("$PSScriptRoot\signing\password.txt",([BitConverter]::ToString($bytes) -replace '-',''))

@@ -311,6 +311,7 @@ namespace PixelWeather
         }
         static readonly List<Child> open = new List<Child>();
         static void About(string text) { if (open.Count == 0) open.Add(new Child("--about", text)); }
+        static void Browse(string page) { open.Add(new Child("--open", page)); }
         public void ChooseCity()
         {
             if (askChild != null) return;
