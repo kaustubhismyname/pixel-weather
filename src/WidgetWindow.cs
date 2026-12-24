@@ -512,7 +512,7 @@ namespace PixelWeather
             m.Add(new Entry(12, "E&xit", false, false));
             return m;
         }
-        const string ABOUT = "Pixel Weather for " + Settings.SYSTEM + " 1.0.1\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev).\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).";
+        const string ABOUT = "Pixel Weather for " + Settings.SYSTEM + " 1.0.2\n\nPixel scene based on \u201cPixel weather\u201d by chatcn (chatcn.dev).\nWeather data by Open-Meteo.com (CC BY 4.0).\nType: Hedvig Letters Sans (SIL Open Font License).";
         void Do(int id, bool starts)
         {
             if (id >= 100 && id < 100 + Sizes.Length)

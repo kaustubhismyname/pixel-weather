@@ -1,10 +1,12 @@
-# Pixel Weather 1.0.1
+# Pixel Weather 1.0.2
 
-**Fixed on Windows:** on some PCs the widget disappeared when you right-clicked the desktop, and came back only after a refresh. It now stays in view.
+**Fixed on Windows, Linux and Android:** where the sun never rises in winter, such as Tromsø, the sky is now dark all day instead of sunny. In summer, where it never sets, the sky stays light. Sunsets just after midnight are right too. Thanks to @kaustubhismyname.
 
-To update, choose *Exit* in the widget's right-click menu, and replace the old `PixelWeather.exe` with the new one. Your city and settings stay.
+**Fixed on Windows and Linux:** after changing the city, a late forecast for the old one can no longer replace the new one.
 
-The Linux version has the new number and is otherwise the same. The Android app is unchanged.
+If the widget disappeared on Windows when you right-clicked the desktop, this version has that fix too, first made in 1.0.1.
+
+**To update:** on a PC, choose *Exit* in the widget's right-click menu and replace the old program with the new one. On Android, open the new APK. Your city and settings stay.
 
 ---
 
